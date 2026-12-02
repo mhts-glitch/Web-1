@@ -1,0 +1,483 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { ArrowRight, Check, Loader2, MessageCircle, Phone, ShieldCheck, Trash2 } from "lucide-react";
+import { useCartStore } from "@/store/cart";
+import { useRegion } from "@/store/region";
+import { getVariantById } from "@/lib/data/catalog";
+import { calculateInstallment, formatMoney } from "@/lib/currency";
+import { Button } from "@/components/ui/button";
+import { Input, Label, Textarea } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { COUNTRIES } from "@/lib/constants";
+import { track } from "@/lib/analytics-client";
+import { cn } from "@/lib/utils";
+
+type Stage = "bag" | "details" | "reserved";
+
+type OrderResult = {
+  reference: string;
+  totalLocal: number;
+  totalUsdCents: number;
+  currency: string;
+  whatsappUrl: string;
+};
+
+export function CheckoutFlow({ user }: { user: { fullName: string; email: string; phone: string | null } | null }) {
+  const cart = useCartStore();
+  const { country, city, currency, rates, markupBps, price, convert, setCountry, setCity } = useRegion();
+  const [stage, setStage] = useState<Stage>("bag");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<OrderResult | null>(null);
+  const [form, setForm] = useState({
+    fullName: user?.fullName ?? "",
+    phone: user?.phone ?? "",
+    email: user?.email ?? "",
+    city: city || country.cities[0] || "",
+    address: "",
+    notes: "",
+    paymentMethod: country.paymentMethods[0]?.id ?? ""
+  });
+
+  useEffect(() => {
+    setForm((prev) => ({ ...prev, city: prev.city || country.cities[0] || "", paymentMethod: country.paymentMethods[0]?.id ?? "" }));
+  }, [country]);
+
+  const lines = useMemo(
+    () =>
+      cart.items
+        .map((item) => {
+          const found = getVariantById(item.variantId);
+          if (!found) return null;
+          return { ...item, ...found };
+        })
+        .filter((line): line is NonNullable<typeof line> => Boolean(line)),
+    [cart.items]
+  );
+
+  const subtotalUsd = lines.reduce((sum, line) => sum + line.variant.priceUsdCents * line.quantity, 0);
+  const totalUsd = subtotalUsd + country.shippingUsdCents;
+  const totalLocal = convert(totalUsd);
+
+  async function submitOrder() {
+    if (!form.fullName || !form.phone || !form.city) {
+      toast.error("Please complete your name, phone, and city.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: form.fullName,
+          phone: form.phone,
+          email: form.email || "",
+          countryCode: country.code,
+          city: form.city,
+          address: form.address,
+          notes: form.notes,
+          paymentMethod: country.paymentMethods.find((method) => method.id === form.paymentMethod)?.name ?? form.paymentMethod,
+          items: cart.items.map(({ productId, variantId, quantity, purchaseType, installment, tradeIn }) => ({
+            productId,
+            variantId,
+            quantity,
+            purchaseType,
+            installment,
+            tradeIn
+          }))
+        })
+      });
+      const data = (await response.json()) as { ok?: boolean; error?: string } & Partial<OrderResult>;
+      if (!response.ok || !data.ok || !data.reference) {
+        throw new Error(data.error ?? "Order could not be created");
+      }
+      setResult({
+        reference: data.reference,
+        totalLocal: data.totalLocal ?? totalLocal,
+        totalUsdCents: data.totalUsdCents ?? totalUsd,
+        currency: data.currency ?? currency,
+        whatsappUrl: data.whatsappUrl ?? ""
+      });
+      setStage("reserved");
+      track({ name: "order_created", valueUsdCents: data.totalUsdCents ?? totalUsd, metadata: { reference: data.reference } });
+      cart.clear();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Something went wrong. Please try WhatsApp.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (result) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="surface p-7 sm:p-10">
+          <span className="grid size-12 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">
+            <Check className="size-6" />
+          </span>
+          <p className="eyebrow mt-6">Order intent reserved</p>
+          <h1 className="display mt-3 text-[clamp(1.8rem,4vw,2.6rem)]">Reference {result.reference}</h1>
+          <p className="mt-4 text-[14px] leading-relaxed text-ivory/55">
+            Your configuration and price are now saved. Nothing has been charged. Send the summary to our team on WhatsApp to
+            confirm payment instructions and delivery — or call us directly.
+          </p>
+
+          <div className="mt-6 grid gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-[13px]">
+            <div className="flex justify-between">
+              <span className="text-ivory/40">Total</span>
+              <span className="text-ivory">{formatMoney(result.totalLocal, result.currency as never)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-ivory/40">USD equivalent</span>
+              <span className="text-ivory/70">${(result.totalUsdCents / 100).toLocaleString()}</span>
+            </div>
+          </div>
+
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <Button asChild size="lg" variant="whatsapp" className="flex-1">
+              <a href={result.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => track({ name: "whatsapp_open" })}>
+                <MessageCircle className="size-4" /> Send on WhatsApp
+              </a>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="flex-1">
+              <a href="tel:+254713702027">
+                <Phone className="size-4" /> Call to confirm
+              </a>
+            </Button>
+          </div>
+
+          <div className="mt-6 flex flex-wrap gap-4 text-[12px] text-ivory/40">
+            <Link href={`/track?ref=${result.reference}`} className="text-champagne hover:text-champagne-light">
+              Track this order
+            </Link>
+            <Link href="/shop" className="hover:text-ivory/70">Continue shopping</Link>
+            {user ? null : <Link href="/register" className="hover:text-ivory/70">Create an account to follow updates</Link>}
+          </div>
+
+          <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-[11.5px] leading-relaxed text-amber-100/70">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0" />
+            Only pay after our team confirms the recipient details on +254 713 702 027. We never ask for your PIN or OTP.
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  if (lines.length === 0) {
+    return (
+      <div className="mx-auto max-w-md py-16 text-center">
+        <p className="eyebrow">Bag</p>
+        <h1 className="display mt-3 text-3xl">Your bag is empty.</h1>
+        <p className="mt-3 text-[14px] text-ivory/50">Choose a device and it will appear here, priced in {currency}.</p>
+        <Button asChild className="mt-7" variant="primary">
+          <Link href="/shop">Explore the collection</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1.35fr_1fr]">
+      <div className="space-y-5">
+        <div className="flex items-center gap-3">
+          {(["bag", "details"] as Stage[]).map((entry, index) => (
+            <div key={entry} className="flex items-center gap-3">
+              <span
+                className={cn(
+                  "grid size-6 place-items-center rounded-full border text-[11px]",
+                  stage === entry ? "border-champagne bg-champagne text-ink" : "border-white/20 text-ivory/40"
+                )}
+              >
+                {index + 1}
+              </span>
+              <span className={cn("text-[12.5px] capitalize", stage === entry ? "text-ivory" : "text-ivory/40")}>{entry}</span>
+              {index === 0 ? <span className="h-px w-8 bg-white/15" /> : null}
+            </div>
+          ))}
+        </div>
+
+        {stage === "bag" ? (
+          <div className="space-y-3">
+            {lines.map((line) => {
+              const plan =
+                line.purchaseType === "installment" && line.installment
+                  ? calculateInstallment({
+                      priceUsdCents: line.variant.priceUsdCents,
+                      depositPercent: line.installment.depositPercent,
+                      months: line.installment.months,
+                      annualAdminRateBps: 800
+                    })
+                  : null;
+              return (
+                <div key={line.variantId} className="flex gap-4 rounded-2xl border border-white/10 bg-white/[0.025] p-3.5">
+                  <div className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-white/[0.04]">
+                    <Image src={line.product.image} alt={line.product.name} fill sizes="96px" className="object-cover" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-medium text-ivory">{line.product.name}</p>
+                        <p className="mt-0.5 truncate text-[11.5px] text-ivory/40">
+                          {line.variant.storage} · {line.variant.color} ·{" "}
+                          {line.variant.condition === "brand-new" ? "New" : "Certified"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => cart.remove(line.variantId)}
+                        aria-label={`Remove ${line.product.name}`}
+                        className="text-ivory/30 transition-colors hover:text-red-300"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between">
+                      <div className="flex items-center rounded-full border border-white/12">
+                        <button
+                          type="button"
+                          onClick={() => cart.setQuantity(line.variantId, line.quantity - 1)}
+                          aria-label="Decrease quantity"
+                          className="grid size-7 place-items-center text-ivory/50"
+                        >
+                          −
+                        </button>
+                        <span className="w-5 text-center text-[12px]">{line.quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() => cart.setQuantity(line.variantId, line.quantity + 1)}
+                          aria-label="Increase quantity"
+                          className="grid size-7 place-items-center text-ivory/50"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <p className="text-[13.5px] text-ivory/85">{price(line.variant.priceUsdCents * line.quantity)}</p>
+                    </div>
+                    {plan ? (
+                      <p className="mt-2 text-[11px] text-champagne/80">
+                        Deposit {formatMoney(convert(plan.deposit * 100), currency)} · {line.installment?.months} ×{" "}
+                        {formatMoney(convert(plan.monthly * 100), currency)}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <Label>Delivering to</Label>
+                  <select
+                    value={country.code}
+                    onChange={(event) => setCountry(event.target.value)}
+                    className="mt-2 w-full rounded-xl border border-white/12 bg-graphite px-3 py-2.5 text-[13px] text-ivory focus:border-champagne/50 focus:outline-none"
+                  >
+                    {COUNTRIES.map((entry) => (
+                      <option key={entry.code} value={entry.code}>
+                        {entry.flag} {entry.name} · {entry.currency}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="max-w-[45%] text-right text-[11.5px] leading-relaxed text-ivory/40">
+                  {country.deliveryEta}
+                  <br />
+                  {country.shippingUsdCents === 0 ? "Delivery included" : `Delivery ${price(country.shippingUsdCents)}`}
+                </div>
+              </div>
+            </div>
+
+            <Button
+              size="lg"
+              variant="primary"
+              className="w-full"
+              onClick={() => {
+                setStage("details");
+                track({ name: "checkout_started", valueUsdCents: totalUsd });
+              }}
+            >
+              Continue to details <ArrowRight className="size-4" />
+            </Button>
+          </div>
+        ) : (
+          <form
+            className="space-y-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitOrder();
+            }}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="fullName">Full name</Label>
+                <Input
+                  id="fullName"
+                  value={form.fullName}
+                  onChange={(event) => setForm({ ...form, fullName: event.target.value })}
+                  autoComplete="name"
+                  required
+                  className="mt-2"
+                />
+              </div>
+              <div>
+                <Label htmlFor="phone">WhatsApp number</Label>
+                <Input
+                  id="phone"
+                  value={form.phone}
+                  onChange={(event) => setForm({ ...form, phone: event.target.value })}
+                  autoComplete="tel"
+                  inputMode="tel"
+                  required
+                  className="mt-2"
+                  placeholder="+254 7…"
+                />
+              </div>
+              <div>
+                <Label htmlFor="email">Email (optional)</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={form.email}
+                  onChange={(event) => setForm({ ...form, email: event.target.value })}
+                  autoComplete="email"
+                  className="mt-2"
+                />
+              </div>
+              <div>
+                <Label htmlFor="city">City</Label>
+                {country.cities.length > 0 ? (
+                  <select
+                    id="city"
+                    value={form.city}
+                    onChange={(event) => {
+                      setForm({ ...form, city: event.target.value });
+                      setCity(event.target.value);
+                    }}
+                    className="mt-2 h-12 w-full rounded-2xl border border-white/12 bg-graphite px-3 text-[14px] text-ivory focus:border-champagne/50 focus:outline-none"
+                  >
+                    {country.cities.map((entry) => (
+                      <option key={entry} value={entry}>
+                        {entry}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    id="city"
+                    value={form.city}
+                    onChange={(event) => setForm({ ...form, city: event.target.value })}
+                    className="mt-2"
+                    required
+                  />
+                )}
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="address">Delivery area / landmark {country.code === "KE" ? "" : "(optional)"}</Label>
+              <Input
+                id="address"
+                value={form.address}
+                onChange={(event) => setForm({ ...form, address: event.target.value })}
+                className="mt-2"
+                placeholder="e.g. Nyali, near City Mall"
+              />
+            </div>
+
+            <div>
+              <Label>Payment method</Label>
+              <div className="mt-2 grid gap-2">
+                {country.paymentMethods.map((method) => (
+                  <button
+                    key={method.id}
+                    type="button"
+                    onClick={() => setForm({ ...form, paymentMethod: method.id })}
+                    className={cn(
+                      "rounded-xl border px-4 py-3 text-left transition-colors",
+                      form.paymentMethod === method.id ? "border-champagne/50 bg-champagne/[0.07]" : "border-white/10"
+                    )}
+                  >
+                    <span className="block text-[13px] text-ivory">{method.name}</span>
+                    <span className="mt-0.5 block text-[11px] leading-relaxed text-ivory/40">{method.instructions}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="notes">Notes for our team (optional)</Label>
+              <Textarea
+                id="notes"
+                value={form.notes}
+                onChange={(event) => setForm({ ...form, notes: event.target.value })}
+                className="mt-2"
+                placeholder="Preferred delivery time, alternate number, or anything we should know."
+              />
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-[11.5px] leading-relaxed text-ivory/45">
+              {country.customsNote} No card is charged on this site. You will receive verified payment instructions from our team
+              after submission.
+            </div>
+
+            <div className="flex gap-3">
+              <Button type="button" variant="outline" size="lg" onClick={() => setStage("bag")}>
+                Back
+              </Button>
+              <Button type="submit" size="lg" variant="gold" className="flex-1" disabled={busy}>
+                {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+                Reserve order — {formatMoney(totalLocal, currency)}
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      <aside className="lg:sticky lg:top-24 lg:self-start">
+        <div className="surface p-6">
+          <p className="text-[10.5px] uppercase tracking-[0.22em] text-ivory/35">Order summary</p>
+          <div className="mt-5 space-y-3 text-[13px]">
+            <div className="flex justify-between">
+              <span className="text-ivory/45">Devices</span>
+              <span>{formatMoney(convert(subtotalUsd), currency)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-ivory/45">Delivery</span>
+              <span>{country.shippingUsdCents === 0 ? "Included" : formatMoney(convert(country.shippingUsdCents), currency)}</span>
+            </div>
+            <div className="flex justify-between text-ivory/45">
+              <span>Currency</span>
+              <Badge variant="muted">{currency}</Badge>
+            </div>
+            <div className="flex items-baseline justify-between border-t border-white/10 pt-4">
+              <span className="text-ivory/60">Total</span>
+              <div className="text-right">
+                <p className="text-[19px] font-medium text-ivory">{formatMoney(totalLocal, currency)}</p>
+                <p className="text-[11px] text-ivory/35">
+                  ${(totalUsd / 100).toLocaleString()} USD · rate {rates[currency]?.toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-5 space-y-2 border-t border-white/8 pt-4 text-[11px] text-ivory/35">
+            <p className="flex items-center gap-2">
+              <ShieldCheck className="size-3.5 text-champagne" /> Server-verified pricing at checkout
+            </p>
+            <p className="flex items-center gap-2">
+              <Check className="size-3.5 text-champagne" /> {markupBps ? `Includes ${(markupBps / 100).toFixed(2)}% FX margin` : "No hidden FX margin"}
+            </p>
+            <p className="flex items-center gap-2">
+              <Check className="size-3.5 text-champagne" /> {country.deliveryEta}
+            </p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

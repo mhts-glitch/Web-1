@@ -1,0 +1,225 @@
+export type Brand = "Apple" | "Samsung";
+export type Condition = "brand-new" | "certified-pre-owned";
+export type PurchaseType = "full" | "installment" | "trade-in";
+export type CurrencyCode = "KES" | "UGX" | "RWF" | "ZMW" | "USD" | "MWK" | "TZS" | "ZIG";
+
+export type ProductSpecs = {
+  display: string;
+  chip: string;
+  camera: string;
+  battery: string;
+  connectivity: string;
+  sim: string;
+  os: string;
+};
+
+export type ProductVariant = {
+  id: string;
+  productId: string;
+  sku: string;
+  storage: string;
+  color: string;
+  colorHex: string;
+  condition: Condition;
+  priceUsdCents: number;
+  stock: number;
+};
+
+export type Product = {
+  id: string;
+  slug: string;
+  brand: Brand;
+  name: string;
+  family: string;
+  shortDescription: string;
+  description: string;
+  image: string;
+  gallery: string[];
+  video?: string;
+  specs: ProductSpecs;
+  highlights: string[];
+  featured: boolean;
+  newArrival: boolean;
+  createdAt: string;
+};
+
+export type CatalogProduct = Product & { variants: ProductVariant[] };
+
+export type PaymentMethod = {
+  id: string;
+  name: string;
+  instructions: string;
+};
+
+export type Country = {
+  code: string;
+  name: string;
+  currency: CurrencyCode;
+  flag: string;
+  dialCode: string;
+  cities: string[];
+  paymentMethods: PaymentMethod[];
+  deliveryEta: string;
+  shippingUsdCents: number;
+  customsNote: string;
+};
+
+export type ExchangeRates = Record<CurrencyCode, number>;
+
+export type CartLineItem = {
+  productId: string;
+  variantId: string;
+  quantity: number;
+  purchaseType: PurchaseType;
+  installment?: {
+    depositPercent: number;
+    months: number;
+  };
+  tradeIn?: {
+    model: string;
+    estimatedCreditUsdCents: number;
+  };
+};
+
+export type OrderStatus =
+  | "pending-contact"
+  | "awaiting-payment"
+  | "paid"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
+
+export type OrderIntent = {
+  id: string;
+  reference: string;
+  userId?: string | null;
+  customerName: string;
+  phone: string;
+  email?: string | null;
+  countryCode: string;
+  city: string;
+  address: string;
+  currency: CurrencyCode;
+  unitsPerUsd: number;
+  subtotalUsdCents: number;
+  shippingUsdCents: number;
+  totalUsdCents: number;
+  totalLocal: number;
+  paymentMethod: string;
+  purchaseType: PurchaseType;
+  status: OrderStatus;
+  notes?: string | null;
+  trackingNote?: string | null;
+  finalPaidAmount?: number | null;
+  finalPaidCurrency?: CurrencyCode | null;
+  reservationExpiresAt?: string | null;
+  createdAt: string;
+};
+
+export type OrderItem = {
+  id: string;
+  orderId: string;
+  productId?: string | null;
+  variantId?: string | null;
+  productSnapshot: {
+    name: string;
+    brand: Brand;
+    image: string;
+  };
+  variantSnapshot: {
+    storage: string;
+    color: string;
+    condition: Condition;
+    sku: string;
+  };
+  quantity: number;
+  unitPriceUsdCents: number;
+  unitPriceLocal: number;
+  purchaseType: PurchaseType;
+  configuration?: Record<string, unknown> | null;
+};
+
+export type TradeInRequest = {
+  id: string;
+  reference: string;
+  userId?: string | null;
+  customerName: string;
+  phone: string;
+  countryCode: string;
+  currentBrand: Brand;
+  currentModel: string;
+  storage: string;
+  batteryHealth: number;
+  screenCondition: string;
+  bodyCondition: string;
+  targetProductSlug?: string | null;
+  estimateMinUsdCents: number;
+  estimateMaxUsdCents: number;
+  approvedValueUsdCents?: number | null;
+  status: "submitted" | "reviewing" | "approved" | "declined" | "completed";
+  adminNotes?: string | null;
+  createdAt: string;
+};
+
+export type InstallmentApplication = {
+  id: string;
+  reference: string;
+  userId?: string | null;
+  customerName: string;
+  phone: string;
+  countryCode: string;
+  productSlug: string;
+  variantId: string;
+  depositPercent: number;
+  months: number;
+  monthlyLocal: number;
+  currency: CurrencyCode;
+  status: "submitted" | "reviewing" | "approved" | "declined";
+  adminNotes?: string | null;
+  createdAt: string;
+};
+
+export type ChatThread = {
+  id: string;
+  userId?: string | null;
+  visitorName?: string | null;
+  subject: string;
+  status: "open" | "pending" | "resolved";
+  lastMessageAt: string;
+  createdAt: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  threadId: string;
+  senderType: "user" | "admin" | "ai" | "system";
+  senderId?: string | null;
+  body: string;
+  metadata?: Record<string, unknown> | null;
+  readAt?: string | null;
+  createdAt: string;
+};
+
+export type PriceAlert = {
+  id: string;
+  productId: string;
+  variantId?: string | null;
+  phone: string;
+  email?: string | null;
+  targetPriceUsdCents?: number | null;
+  alertType: "price-drop" | "back-in-stock";
+  status: "active" | "notified" | "cancelled";
+  createdAt: string;
+};
+
+export type Review = {
+  id: string;
+  customerName: string;
+  country: string;
+  rating: number;
+  title: string;
+  body: string;
+  productName?: string;
+  verified: boolean;
+  createdAt: string;
+};
