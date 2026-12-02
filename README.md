@@ -30,9 +30,15 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The app runs fully without Supabase credentials: catalog, geo routing, cart, checkout intents, trade-in and installment
-flows, and the AI fallback all work in local memory mode. Configure Supabase when you want persistent records, accounts,
-realtime messaging, and the admin analytics tables.
+The app runs fully without Supabase credentials: catalog, geo routing, cart, checkout intents (including PDF invoices),
+trade-in and installment flows, alerts, and the AI fallback all work in local memory mode.
+
+Two things intentionally require Supabase:
+
+- **Accounts and the admin command centre** — there is no local login, because role checks must be real. Point the app at
+  a Supabase project and promote your user (see *Database*) to open `/admin`.
+- **Persistence across requests** — local mode keeps records in the running Node process, which is perfect for review but
+  not for production. Serverless instances do not share memory.
 
 ```bash
 npm run typecheck   # strict TS
