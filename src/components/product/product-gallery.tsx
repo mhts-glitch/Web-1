@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import type { CatalogProduct } from "@/lib/types";
 
@@ -14,8 +14,7 @@ export function ProductGallery({ product }: { product: CatalogProduct }) {
   const y = useSpring(pointerY, { stiffness: 90, damping: 20 });
   const rotateY = useTransform(x, [-1, 1], [-4, 4]);
   const rotateX = useTransform(y, [-1, 1], [3, -3]);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const images = product.gallery.length > 1 ? product.gallery : [product.image, product.image];
+  const images = product.gallery.length > 0 ? product.gallery : [product.image];
 
   return (
     <div className="lg:sticky lg:top-24">
@@ -37,7 +36,7 @@ export function ProductGallery({ product }: { product: CatalogProduct }) {
         <div className="pointer-events-none absolute -left-16 top-10 size-64 rounded-full bg-champagne/10 blur-[90px]" />
         <motion.div style={reduce ? undefined : { rotateX, rotateY }} className="absolute inset-0">
           <Image
-            src={images[activeIndex] ?? product.image}
+            src={images[0] ?? product.image}
             alt={`${product.name} in ${product.variants[0]?.color ?? "selected finish"}`}
             fill
             priority
@@ -53,26 +52,14 @@ export function ProductGallery({ product }: { product: CatalogProduct }) {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-4 gap-2">
-        {[
-          { label: "Finish", image: images[0] ?? product.image },
-          { label: "Body", image: images[1] ?? images[0] ?? product.image }
-        ].map((thumb, index) => (
-          <button
-            key={thumb.label}
-            type="button"
-            onClick={() => setActiveIndex(index)}
-            aria-label={`View ${thumb.label}`}
-            className={`relative aspect-square overflow-hidden rounded-xl border transition-colors ${
-              activeIndex === index ? "border-champagne/60" : "border-white/10 hover:border-white/25"
-            }`}
-          >
-            <Image src={thumb.image} alt="" fill sizes="90px" className="object-cover" />
-          </button>
-        ))}
-        <div className="col-span-2 flex flex-col justify-center rounded-xl border border-white/8 bg-white/[0.02] px-4">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className="rounded-xl border border-white/8 bg-white/[0.02] px-4 py-3">
+          <p className="text-[10px] uppercase tracking-[0.18em] text-ivory/30">Finish</p>
+          <p className="mt-1 text-[12px] text-ivory/70">{product.variants[0]?.color ?? "Selected finish"}</p>
+        </div>
+        <div className="rounded-xl border border-white/8 bg-white/[0.02] px-4 py-3">
           <p className="text-[10px] uppercase tracking-[0.18em] text-ivory/30">Spec highlights</p>
-          <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-ivory/55">{product.highlights.join(" · ")}</p>
+          <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-ivory/55">{product.highlights.slice(0, 2).join(" · ")}</p>
         </div>
       </div>
     </div>
