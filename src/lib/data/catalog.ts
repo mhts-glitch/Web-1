@@ -499,7 +499,9 @@ function createVariants(seed: ProductSeed): ProductVariant[] {
             .replace(/^(iphone|samsung-galaxy)-/, "")
             .replace(/[^a-z0-9]/g, "")
             .slice(0, 12)
-            .toUpperCase()}-${storage.replace("GB", "").replace("TB", "T")}-${colorIndex + 1}`,
+            .toUpperCase()}-${storage.replace("GB", "").replace("TB", "T")}-${colorIndex + 1}-${
+            condition === "brand-new" ? "N" : "C"
+          }`,
           storage,
           color: color.name,
           colorHex: color.hex,

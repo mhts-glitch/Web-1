@@ -1,4 +1,8 @@
 import { getRateSettings } from "@/lib/rates";
+import { describePublicConfig } from "@/lib/env";
+import { describeAdminKeySource, hasExposedSecretKey } from "@/lib/env.server";
+import { hasSupabaseAdminConfig } from "@/lib/supabase/admin";
+import { EnvDiagnostics } from "@/components/admin/env-diagnostics";
 import { COUNTRIES } from "@/lib/constants";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +10,17 @@ import { SettingsForm } from "@/components/admin/settings-form";
 
 export default async function AdminSettingsPage() {
   const rates = await getRateSettings();
+  const publicConfig = describePublicConfig();
+  const adminKeySource = hasExposedSecretKey()
+    ? "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY — rotate it"
+    : describeAdminKeySource();
+  const aiProvider = process.env.ANTHROPIC_API_KEY
+    ? "anthropic"
+    : process.env.OPENAI_API_KEY
+      ? "openai"
+      : null;
+  const rateLimit =
+    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL ? "distributed (Redis)" : "per-instance";
 
   return (
     <div className="space-y-5">
@@ -15,6 +30,16 @@ export default async function AdminSettingsPage() {
           The catalog is priced in USD. Local totals are derived from these rates at request time.
         </p>
       </div>
+
+      <EnvDiagnostics
+        urlSource={publicConfig.url}
+        publicKeySource={publicConfig.key}
+        adminKeySource={adminKeySource}
+        supabaseLive={hasSupabaseAdminConfig}
+        aiProvider={aiProvider}
+        fxSource={rates.source}
+        rateLimit={rateLimit}
+      />
 
       <div className="surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

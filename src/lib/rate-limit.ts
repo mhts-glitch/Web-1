@@ -22,13 +22,15 @@ export async function trackRateLimit(
   windowSeconds: number
 ): Promise<NextResponse | null> {
   const key = `${scope}:${clientKey(request)}`;
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
 
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  if (redisUrl && redisToken) {
     try {
       const { Ratelimit } = await import("@upstash/ratelimit");
       const { Redis } = await import("@upstash/redis");
       const ratelimit = new Ratelimit({
-        redis: Redis.fromEnv(),
+        redis: new Redis({ url: redisUrl, token: redisToken }),
         limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
         prefix: "mahandi"
       });
