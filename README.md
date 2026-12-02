@@ -165,6 +165,19 @@ uploaded. Replace a file in place, keep the filename, and flip its status to `re
 5. In Supabase → Authentication → URL configuration, add your production domain and
    `https://<domain>/auth/callback` as a redirect URL, and enable the Google provider if required.
 
+## Design system
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `ink` | `#09090b` | Page base |
+| `graphite` | `#121214` | Section bands, cards on dark |
+| `ivory` | `#f5f1e8` | Primary type |
+| `champagne` | `#c8ab74` | Accent, price, focus rings |
+
+Motion language is adapted from the reference film: one smoothed scroll-progress value drives the narrative sequence,
+type reveals are masked and staggered per word, media enters through a soft `clip-path` reveal, and pointer parallax is
+capped at ±4°. Native scrolling is preserved and every animation collapses under `prefers-reduced-motion`.
+
 ## Known boundaries
 
 - No online card payments by design.
