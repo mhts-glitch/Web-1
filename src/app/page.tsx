@@ -1,0 +1,271 @@
+import Link from "next/link";
+import Image from "next/image";
+import { ArrowRight, Calculator, HandCoins, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { Hero } from "@/components/home/hero";
+import { ProductCard } from "@/components/product/product-card";
+import { Reveal, MaskedMedia, SplitHeading } from "@/components/motion/reveal";
+import { ScrollSequence } from "@/components/motion/scroll-sequence";
+import { Button } from "@/components/ui/button";
+import { SectionHeading, StatBlock } from "@/components/ui/section";
+import { CATALOG, getFeaturedProducts, REVIEWS } from "@/lib/data/catalog";
+import { COMPANY } from "@/lib/constants";
+
+const FRAMES = [
+  {
+    eyebrow: "Sourcing",
+    title: "Only devices we would carry ourselves.",
+    copy: "Every unit is inspected in Mombasa: battery health, display, housing, cameras, and biometrics are checked before a device is listed.",
+    stat: "18-point",
+    statLabel: "Inspection protocol"
+  },
+  {
+    eyebrow: "Verification",
+    title: "IMEI and warranty, in writing.",
+    copy: "Your device arrives with a verified IMEI record and a warranty certificate attached to a branded pro-forma invoice.",
+    stat: "100%",
+    statLabel: "IMEI verified"
+  },
+  {
+    eyebrow: "Delivery",
+    title: "From Mombasa to your city.",
+    copy: "Same-day delivery in Mombasa, 1–2 days across Kenya, and coordinated cross-border delivery to seven regional markets.",
+    stat: "7+1",
+    statLabel: "Markets served"
+  }
+];
+
+const TRUST = [
+  { icon: ShieldCheck, title: "Authenticity guaranteed", copy: "IMEI verification and a written warranty certificate with every order." },
+  { icon: HandCoins, title: "Trade-in credited fairly", copy: "Transparent valuation bands, confirmed by our team before you commit." },
+  { icon: Calculator, title: "Installments that fit", copy: "Flexible deposits and 3–24 month plans, calculated in your own currency." },
+  { icon: Sparkles, title: "Personal specialist", copy: "One WhatsApp thread from selection to delivery — no call centres." }
+];
+
+export default function HomePage() {
+  const featured = getFeaturedProducts(8);
+  const hero1 = featured[0];
+  const samsungLine = CATALOG.filter((product) => product.brand === "Samsung").slice(0, 3);
+  const appleLine = CATALOG.filter((product) => product.brand === "Apple").slice(0, 3);
+
+  return (
+    <>
+      <Hero />
+
+      {/* Featured edit */}
+      <section className="container-luxury py-20 sm:py-28">
+        <SectionHeading
+          eyebrow="The edit · 2026"
+          title={
+            <>
+              The current edit.
+              <br />
+              <span className="text-ivory/35">Zero compromises.</span>
+            </>
+          }
+          description="The flagships our clients ask for most — each available brand-new or certified pre-owned, in every storage and finish we stock."
+          action={
+            <Button asChild variant="outline">
+              <Link href="/shop">
+                View all {CATALOG.length} devices <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          }
+        />
+        <div className="mt-12 grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-6 lg:grid-cols-4">
+          {featured.slice(0, 4).map((product, index) => (
+            <ProductCard key={product.id} product={product} index={index} priority={index < 2} />
+          ))}
+        </div>
+      </section>
+
+      {/* Editorial split */}
+      <section className="relative overflow-hidden border-y border-white/8 bg-graphite py-20 sm:py-28">
+        <div className="pointer-events-none absolute right-0 top-1/2 size-[520px] -translate-y-1/2 rounded-full bg-champagne/[0.06] blur-[140px]" />
+        <div className="container-luxury relative grid items-center gap-12 lg:grid-cols-2">
+          <MaskedMedia className="order-2 rounded-[28px] lg:order-1">
+            <div className="relative aspect-[4/5] w-full sm:aspect-[5/4] lg:aspect-[4/5]">
+              <Image
+                src={hero1?.image ?? "/images/hero-duo.webp"}
+                alt={hero1?.name ?? "Featured iPhone"}
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
+              <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between">
+                <div>
+                  <p className="eyebrow">Signature piece</p>
+                  <p className="mt-2 text-lg tracking-tight">{hero1?.name}</p>
+                </div>
+                <Button asChild size="icon" variant="primary" aria-label={`View ${hero1?.name}`}>
+                  <Link href={`/product/${hero1?.slug}`}>
+                    <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </MaskedMedia>
+
+          <div className="order-1 lg:order-2">
+            <p className="eyebrow">Why MAHANDI</p>
+            <SplitHeading
+              as="h2"
+              text="We sell the device you asked for."
+              className="display mt-5 text-balance text-[clamp(2.1rem,4.6vw,3.6rem)]"
+            />
+            <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-ivory/55">
+              No substitutions, no surprise revisions, no grey-market ambiguity. You choose the exact storage, finish,
+              and condition — we confirm it in writing, then deliver it.
+            </p>
+            <div className="mt-10 grid gap-5 sm:grid-cols-2">
+              {TRUST.map((item) => (
+                <Reveal key={item.title} className="group rounded-2xl border border-white/8 bg-white/[0.02] p-5 transition-colors hover:border-champagne/25">
+                  <item.icon className="size-5 text-champagne" />
+                  <h3 className="mt-4 text-[14.5px] font-medium text-ivory">{item.title}</h3>
+                  <p className="mt-2 text-[13px] leading-relaxed text-ivory/45">{item.copy}</p>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Scroll sequence */}
+      <ScrollSequence frames={FRAMES} />
+
+      {/* Brand rails */}
+      <section className="container-luxury py-20 sm:py-28">
+        <div className="grid gap-16 lg:grid-cols-2">
+          <div>
+            <SectionHeading
+              eyebrow="Apple"
+              title="iPhone, considered."
+              description="From the titanium Pro line to the compact SE — every iPhone variant we stock, with true Kenyan pricing."
+            />
+            <div className="mt-8 grid grid-cols-3 gap-3">
+              {appleLine.map((product, index) => (
+                <ProductCard key={product.id} product={product} index={index} />
+              ))}
+            </div>
+            <Button asChild variant="ghost" className="mt-5 px-0 text-champagne hover:bg-transparent">
+              <Link href="/iphone">
+                All iPhone models <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
+          <div>
+            <SectionHeading
+              eyebrow="Samsung"
+              title="Galaxy, expanded."
+              description="Ultra flagships, foldables, and the mid-range A-series — sourced and verified for regional networks."
+            />
+            <div className="mt-8 grid grid-cols-3 gap-3">
+              {samsungLine.map((product, index) => (
+                <ProductCard key={product.id} product={product} index={index} />
+              ))}
+            </div>
+            <Button asChild variant="ghost" className="mt-5 px-0 text-champagne hover:bg-transparent">
+              <Link href="/samsung">
+                All Galaxy models <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Trade-in / installments */}
+      <section className="border-y border-white/8 bg-graphite">
+        <div className="container-luxury grid divide-y divide-white/8 py-4 md:grid-cols-2 md:divide-x md:divide-y-0">
+          {[
+            {
+              eyebrow: "Trade-in",
+              title: "Your old phone is the deposit.",
+              copy: "Answer four questions and receive an indicative credit range instantly. Our team confirms the final value in Mombasa or by video inspection.",
+              href: "/trade-in",
+              cta: "Value my device"
+            },
+            {
+              eyebrow: "Installments",
+              title: "Own it in months, not years.",
+              copy: "Choose your deposit and term, see the exact monthly amount in your currency, then apply with a specialist.",
+              href: "/installments",
+              cta: "Calculate a plan"
+            }
+          ].map((block) => (
+            <div key={block.eyebrow} className="group px-0 py-10 md:px-10 md:py-14">
+              <p className="eyebrow">{block.eyebrow}</p>
+              <h3 className="display mt-4 text-balance text-[clamp(1.7rem,3vw,2.4rem)]">{block.title}</h3>
+              <p className="mt-4 max-w-md text-[14px] leading-relaxed text-ivory/50">{block.copy}</p>
+              <Link
+                href={block.href}
+                className="mt-7 inline-flex items-center gap-2 text-[13.5px] text-champagne-light transition-colors hover:text-champagne"
+              >
+                {block.cta}
+                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Stats + reviews */}
+      <section className="container-luxury py-20 sm:py-28">
+        <div className="grid gap-10 md:grid-cols-4">
+          <StatBlock value="7+1" label="Markets" hint="Seven regional markets plus worldwide USD delivery." />
+          <StatBlock value="4.9/5" label="Client rating" hint="Verified buyers across the region." />
+          <StatBlock value="24h" label="Response time" hint="Specialist reply on WhatsApp, Mon–Sat." />
+          <StatBlock value="18-pt" label="Inspection" hint="Battery, display, housing, cameras, biometrics." />
+        </div>
+
+        <div className="mt-16">
+          <SectionHeading eyebrow="Client stories" title="Trust, in their words." />
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {REVIEWS.map((review, index) => (
+              <Reveal key={review.id} delay={index * 0.08} className="surface flex flex-col p-6">
+                <div className="flex gap-0.5">
+                  {Array.from({ length: review.rating }).map((_, starIndex) => (
+                    <Star key={starIndex} className="size-3.5 fill-champagne text-champagne" />
+                  ))}
+                </div>
+                <h3 className="mt-4 text-[15px] font-medium text-ivory">{review.title}</h3>
+                <p className="mt-2 flex-1 text-[13.5px] leading-relaxed text-ivory/50">{review.body}</p>
+                <div className="mt-5 flex items-center justify-between border-t border-white/8 pt-4 text-[11.5px] text-ivory/40">
+                  <span>{review.customerName} · {review.country}</span>
+                  <span className="text-emerald-300/70">Verified</span>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="container-luxury pb-24">
+        <div className="relative overflow-hidden rounded-[32px] border border-white/10">
+          <Image src="/images/iphone-16-pro.webp" alt="" fill sizes="100vw" className="object-cover opacity-35" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/80 to-ink/40" />
+          <div className="relative px-6 py-16 text-center sm:px-16 sm:py-24">
+            <p className="eyebrow">Personal service</p>
+            <h2 className="display mx-auto mt-5 max-w-2xl text-balance text-[clamp(2rem,4.6vw,3.6rem)]">
+              Tell us the device. We&apos;ll handle the rest.
+            </h2>
+            <p className="mx-auto mt-5 max-w-md text-[14.5px] leading-relaxed text-ivory/55">
+              Speak with a specialist in Mombasa about exact configuration, local pricing, payment method, and delivery to{" "}
+              your city.
+            </p>
+            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Button asChild variant="whatsapp" size="lg">
+                <a href={`${COMPANY.whatsappBase}?text=${encodeURIComponent("Hello MAHANDI! I'd like help choosing a device.")}`} target="_blank" rel="noopener noreferrer">
+                  Chat on WhatsApp
+                </a>
+              </Button>
+              <Button asChild variant="outline" size="lg">
+                <a href={COMPANY.callUrl}>Call {COMPANY.phoneDisplay}</a>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

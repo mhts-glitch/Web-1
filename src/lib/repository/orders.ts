@@ -1,0 +1,339 @@
+import "server-only";
+import { CATALOG, getVariantById } from "../data/catalog";
+import { getCountry } from "../constants";
+import { createReference } from "../reference";
+import { getSupabaseAdminClient } from "../supabase/admin";
+import type {
+  CartLineItem,
+  CurrencyCode,
+  OrderIntent,
+  OrderItem,
+  OrderStatus,
+  PurchaseType
+} from "../types";
+import type { CreateOrderInput } from "../validation";
+import { memory } from "./memory";
+
+export type PricedLine = {
+  item: CartLineItem;
+  productName: string;
+  brand: string;
+  image: string;
+  storage: string;
+  color: string;
+  condition: string;
+  sku: string;
+  unitUsdCents: number;
+  unitLocal: number;
+  lineUsdCents: number;
+  lineLocal: number;
+  tradeInCreditUsdCents: number;
+};
+
+/**
+ * Server-authoritative pricing. Client prices are never trusted: every variant,
+ * quantity, and installment configuration is re-resolved here.
+ */
+export function priceCart(input: {
+  items: CartLineItem[];
+  currency: CurrencyCode;
+  unitsPerUsd: number;
+  markupBps: number;
+  shippingUsdCents: number;
+}) {
+  const lines: PricedLine[] = [];
+  let subtotalUsdCents = 0;
+  let tradeInCreditUsdCents = 0;
+  const toLocalAmount = (cents: number) =>
+    Math.round((cents / 100) * input.unitsPerUsd * (1 + input.markupBps / 10_000) * 100) / 100;
+
+  for (const item of input.items) {
+    const found = getVariantById(item.variantId);
+    if (!found) throw new Error(`Variant ${item.variantId} is no longer available`);
+    const { product, variant } = found;
+    const quantity = Math.min(Math.max(item.quantity, 1), 5);
+    const unitUsdCents = variant.priceUsdCents;
+    const lineUsdCents = unitUsdCents * quantity;
+    const credit =
+      item.purchaseType === "trade-in" ? Math.max(0, item.tradeIn?.estimatedCreditUsdCents ?? 0) : 0;
+
+    subtotalUsdCents += lineUsdCents;
+    tradeInCreditUsdCents += credit;
+
+    lines.push({
+      item: { ...item, quantity },
+      productName: product.name,
+      brand: product.brand,
+      image: product.image,
+      storage: variant.storage,
+      color: variant.color,
+      condition: variant.condition,
+      sku: variant.sku,
+      unitUsdCents,
+      unitLocal: toLocalAmount(unitUsdCents),
+      lineUsdCents,
+      lineLocal: toLocalAmount(lineUsdCents),
+      tradeInCreditUsdCents: credit
+    });
+  }
+
+  const netUsdCents = Math.max(0, subtotalUsdCents - tradeInCreditUsdCents);
+  const totalUsdCents = netUsdCents + input.shippingUsdCents;
+  const toLocal = toLocalAmount;
+
+  return {
+    lines,
+    subtotalUsdCents,
+    tradeInCreditUsdCents,
+    shippingUsdCents: input.shippingUsdCents,
+    totalUsdCents,
+    subtotalLocal: toLocal(subtotalUsdCents),
+    totalLocal: toLocal(totalUsdCents),
+    tradeInCreditLocal: toLocal(tradeInCreditUsdCents)
+  };
+}
+
+
+function buildOrderItems(orderId: string, lines: PricedLine[]): OrderItem[] {
+  return lines.map((line, index) => ({
+    id: `${orderId}-item-${index + 1}`,
+    orderId,
+    productId: line.item.productId,
+    variantId: line.item.variantId,
+    productSnapshot: { name: line.productName, brand: line.brand as OrderItem["productSnapshot"]["brand"], image: line.image },
+    variantSnapshot: {
+      storage: line.storage,
+      color: line.color,
+      condition: line.condition as OrderItem["variantSnapshot"]["condition"],
+      sku: line.sku
+    },
+    quantity: line.item.quantity,
+    unitPriceUsdCents: line.unitUsdCents,
+    unitPriceLocal: line.unitLocal,
+    purchaseType: line.item.purchaseType,
+    configuration:
+      line.item.installment || line.item.tradeIn
+        ? { installment: line.item.installment ?? null, tradeIn: line.item.tradeIn ?? null }
+        : null
+  }));
+}
+
+export async function createOrderIntent(input: {
+  data: CreateOrderInput;
+  userId: string | null;
+  currency: CurrencyCode;
+  unitsPerUsd: number;
+  markupBps: number;
+}) {
+  const country = getCountry(input.data.countryCode);
+  const items: CartLineItem[] = input.data.items.map((item) => ({ ...item }));
+  const pricing = priceCart({
+    items,
+    currency: input.currency,
+    unitsPerUsd: input.unitsPerUsd,
+    markupBps: input.markupBps,
+    shippingUsdCents: country.shippingUsdCents
+  });
+
+  const now = new Date();
+  const reference = createReference("ORD", now);
+  const id = crypto.randomUUID();
+  const purchaseType: PurchaseType = items.some((item) => item.purchaseType === "installment")
+    ? "installment"
+    : items.every((item) => item.purchaseType === "trade-in")
+      ? "trade-in"
+      : "full";
+
+  const order: OrderIntent = {
+    id,
+    reference,
+    userId: input.userId,
+    customerName: input.data.fullName,
+    phone: input.data.phone,
+    email: input.data.email || null,
+    countryCode: country.code,
+    city: input.data.city,
+    address: input.data.address ?? "",
+    currency: input.currency,
+    unitsPerUsd: input.unitsPerUsd,
+    subtotalUsdCents: pricing.subtotalUsdCents,
+    shippingUsdCents: pricing.shippingUsdCents,
+    totalUsdCents: pricing.totalUsdCents,
+    totalLocal: pricing.totalLocal,
+    paymentMethod: input.data.paymentMethod,
+    purchaseType,
+    status: "pending-contact",
+    notes: input.data.notes || null,
+    createdAt: now.toISOString()
+  };
+  const orderItems = buildOrderItems(id, pricing.lines);
+
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { error: orderError } = await admin.from("order_intents").insert({
+      id: order.id,
+      reference: order.reference,
+      user_id: order.userId,
+      customer_name: order.customerName,
+      phone: order.phone,
+      email: order.email,
+      country_code: order.countryCode,
+      city: order.city,
+      address: order.address,
+      currency: order.currency,
+      units_per_usd: order.unitsPerUsd,
+      subtotal_usd_cents: order.subtotalUsdCents,
+      shipping_usd_cents: order.shippingUsdCents,
+      total_usd_cents: order.totalUsdCents,
+      total_local: order.totalLocal,
+      payment_method: order.paymentMethod,
+      purchase_type: order.purchaseType,
+      status: order.status,
+      notes: order.notes
+    });
+    if (orderError) throw new Error(`Could not save order: ${orderError.message}`);
+
+    const { error: itemsError } = await admin.from("order_items").insert(
+      orderItems.map((item) => ({
+        id: item.id,
+        order_id: item.orderId,
+        product_id: item.productId,
+        variant_id: item.variantId,
+        product_snapshot: item.productSnapshot,
+        variant_snapshot: item.variantSnapshot,
+        quantity: item.quantity,
+        unit_price_usd_cents: item.unitPriceUsdCents,
+        unit_price_local: item.unitPriceLocal,
+        purchase_type: item.purchaseType,
+        configuration: item.configuration
+      }))
+    );
+    if (itemsError) throw new Error(`Could not save order items: ${itemsError.message}`);
+  } else {
+    memory.orders.set(order.id, order);
+    memory.orderItems.set(order.id, orderItems);
+  }
+
+  return { order, items: orderItems };
+}
+
+export async function getOrderByReference(reference: string) {
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { data: order } = await admin.from("order_intents").select("*").eq("reference", reference).maybeSingle();
+    if (!order) return null;
+    const { data: items } = await admin.from("order_items").select("*").eq("order_id", order.id);
+    return { order: mapOrderRow(order), items: (items ?? []).map(mapOrderItemRow) };
+  }
+  const match = Array.from(memory.orders.values()).find((order) => order.reference === reference);
+  if (!match) return null;
+  return { order: match, items: memory.orderItems.get(match.id) ?? [] };
+}
+
+export async function listOrdersForUser(userId: string) {
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { data } = await admin
+      .from("order_intents")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return (data ?? []).map(mapOrderRow);
+  }
+  return Array.from(memory.orders.values())
+    .filter((order) => order.userId === userId)
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+}
+
+export async function listAllOrders() {
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { data } = await admin.from("order_intents").select("*").order("created_at", { ascending: false }).limit(200);
+    return (data ?? []).map(mapOrderRow);
+  }
+  return Array.from(memory.orders.values()).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+}
+
+export async function updateOrderStatus(reference: string, status: OrderStatus, note?: string) {
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { error } = await admin
+      .from("order_intents")
+      .update({ status, tracking_note: note ?? null, updated_at: new Date().toISOString() })
+      .eq("reference", reference);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const match = Array.from(memory.orders.values()).find((order) => order.reference === reference);
+  if (match) {
+    match.status = status;
+    if (note) match.trackingNote = note;
+  }
+}
+
+export function computeOrderSummary(items: OrderItem[]) {
+  return items.reduce(
+    (acc, item) => {
+      acc.units += item.quantity;
+      acc.total += item.unitPriceUsdCents * item.quantity;
+      return acc;
+    },
+    { units: 0, total: 0 }
+  );
+}
+
+export function catalogSnapshot() {
+  return CATALOG.map((product) => ({
+    slug: product.slug,
+    name: product.name,
+    brand: product.brand,
+    from: Math.min(...product.variants.map((variant) => variant.priceUsdCents)),
+    variants: product.variants.length
+  }));
+}
+
+function mapOrderRow(row: Record<string, unknown>): OrderIntent {
+  return {
+    id: String(row.id),
+    reference: String(row.reference),
+    userId: (row.user_id as string | null) ?? null,
+    customerName: String(row.customer_name),
+    phone: String(row.phone),
+    email: (row.email as string | null) ?? null,
+    countryCode: String(row.country_code),
+    city: String(row.city),
+    address: String(row.address ?? ""),
+    currency: row.currency as CurrencyCode,
+    unitsPerUsd: Number(row.units_per_usd),
+    subtotalUsdCents: Number(row.subtotal_usd_cents),
+    shippingUsdCents: Number(row.shipping_usd_cents),
+    totalUsdCents: Number(row.total_usd_cents),
+    totalLocal: Number(row.total_local),
+    paymentMethod: String(row.payment_method),
+    purchaseType: row.purchase_type as PurchaseType,
+    status: row.status as OrderStatus,
+    notes: (row.notes as string | null) ?? null,
+    trackingNote: (row.tracking_note as string | null) ?? null,
+    finalPaidAmount: row.final_paid_amount != null ? Number(row.final_paid_amount) : null,
+    finalPaidCurrency: (row.final_paid_currency as CurrencyCode | null) ?? null,
+    reservationExpiresAt: (row.reservation_expires_at as string | null) ?? null,
+    createdAt: String(row.created_at)
+  };
+}
+
+function mapOrderItemRow(row: Record<string, unknown>): OrderItem {
+  return {
+    id: String(row.id),
+    orderId: String(row.order_id),
+    productId: (row.product_id as string | null) ?? null,
+    variantId: (row.variant_id as string | null) ?? null,
+    productSnapshot: row.product_snapshot as OrderItem["productSnapshot"],
+    variantSnapshot: row.variant_snapshot as OrderItem["variantSnapshot"],
+    quantity: Number(row.quantity),
+    unitPriceUsdCents: Number(row.unit_price_usd_cents),
+    unitPriceLocal: Number(row.unit_price_local),
+    purchaseType: row.purchase_type as PurchaseType,
+    configuration: (row.configuration as Record<string, unknown> | null) ?? null
+  };
+}
