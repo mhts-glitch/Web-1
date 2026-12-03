@@ -37,7 +37,7 @@ export async function trackRateLimit(
       const { success, reset } = await ratelimit.limit(key);
       if (success) return null;
       return NextResponse.json(
-        { error: "Too many requests. Please wait a moment and try again." },
+        { ok: false, error: "Too many requests. Please wait a moment and try again." },
         { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((reset - Date.now()) / 1000))) } }
       );
     } catch (error) {
@@ -54,7 +54,7 @@ export async function trackRateLimit(
   bucket.count += 1;
   if (bucket.count > limit) {
     return NextResponse.json(
-      { error: "Too many requests. Please wait a moment and try again." },
+      { ok: false, error: "Too many requests. Please wait a moment and try again." },
       { status: 429, headers: { "Retry-After": String(Math.ceil((bucket.resetAt - now) / 1000)) } }
     );
   }

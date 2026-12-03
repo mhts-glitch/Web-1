@@ -7,6 +7,7 @@ import { getRateSettings } from "@/lib/rates";
 import { trackRateLimit } from "@/lib/rate-limit";
 import { buildOrderMessage, whatsappUrl } from "@/lib/whatsapp";
 import { getCountry } from "@/lib/constants";
+import { classifyOrderFailure, orderFailureStatus } from "@/lib/order-failures";
 
 export const runtime = "nodejs";
 
@@ -64,10 +65,14 @@ export async function POST(request: Request) {
       callUrl: "tel:+254713702027"
     });
   } catch (error) {
-    console.error("[mahandi] order creation failed", error);
+    // The customer gets a specific next step; the operator gets the database
+    // error code and text in the function logs. Check /api/health/db when this
+    // fires — it names the missing table or key without reading the logs.
+    const failure = classifyOrderFailure(error);
+    console.error(`[mahandi] order creation failed (${failure.code})`, failure.detail, error);
     return NextResponse.json(
-      { ok: false, error: "We could not save your order intent. Please try again or contact us on WhatsApp." },
-      { status: 500 }
+      { ok: false, error: failure.message, code: failure.code },
+      { status: orderFailureStatus(failure.code) }
     );
   }
 }
