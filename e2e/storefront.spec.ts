@@ -16,8 +16,8 @@ test.describe("storefront", () => {
   });
 
   test("product page shows configuration controls", async ({ page }) => {
-    await page.goto("/product/iphone-16-pro-max");
-    await expect(page.getByRole("heading", { name: "iPhone 16 Pro Max" })).toBeVisible();
+    await page.goto("/product/iphone-18-pro-max");
+    await expect(page.getByRole("heading", { name: "iPhone 18 Pro Max" })).toBeVisible();
     await expect(page.getByRole("button", { name: "256GB" })).toBeVisible();
     await expect(page.getByRole("button", { name: /add to bag/i })).toBeVisible();
   });

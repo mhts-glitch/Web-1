@@ -3,16 +3,22 @@ import Image from "next/image";
 import { CatalogBrowser } from "@/components/product/catalog-browser";
 import { MaskedMedia } from "@/components/motion/reveal";
 import { CATALOG } from "@/lib/data/catalog";
+import { COUNTRIES } from "@/lib/constants";
 import { StatBlock } from "@/components/ui/section";
+
+const SAMSUNG_NAMES = CATALOG.filter((product) => product.brand === "Samsung")
+  .map((product) => product.name)
+  .slice(0, 6)
+  .join(", ");
 
 export const metadata: Metadata = {
   title: "Samsung Galaxy in Kenya, East & Southern Africa",
-  description:
-    "Buy Galaxy S25 Ultra, S24 Ultra, Z Fold6, Z Flip6, A55 and A-series devices from MAHANDI TECH SUPPLIERS with verified stock, trade-in and installments."
+  description: `Buy ${SAMSUNG_NAMES} from MAHANDI TECH SUPPLIERS with verified stock, trade-in and installments.`
 };
 
 export default function SamsungPage() {
   const samsung = CATALOG.filter((product) => product.brand === "Samsung");
+  const hero = samsung[0];
 
   return (
     <div className="pt-[68px]">
@@ -29,8 +35,8 @@ export default function SamsungPage() {
                 </p>
               </div>
               <Image
-                src="/images/hero-duo.webp"
-                alt=""
+                src={hero?.image ?? "/images/hero-duo.webp"}
+                alt={hero ? `${hero.name} studio shot` : "Samsung Galaxy lineup"}
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="-z-10 object-cover opacity-20"
@@ -45,13 +51,13 @@ export default function SamsungPage() {
               <span className="gold-text">delivered to your door.</span>
             </h1>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-ivory/55">
-              From the 200MP S25 Ultra to the pocketable Z Flip6 — genuine Samsung devices, network-verified, with S Pen and
-              foldable support explained by a specialist before you buy.
+              Ultra flagships, foldables, and the A-series — genuine Samsung devices, network-verified, with specialist
+              guidance on S Pen, foldables, and regional networks before you buy.
             </p>
             <div className="mt-10 grid grid-cols-3 gap-6">
-              <StatBlock value="7" label="Models" />
+              <StatBlock value={String(samsung.length)} label="Models" />
               <StatBlock value="5G" label="Network ready" />
-              <StatBlock value="AI" label="Galaxy features" />
+              <StatBlock value={String(COUNTRIES.filter((c) => c.code !== "US").length)} label="Regional markets" hint="Plus worldwide" />
             </div>
           </div>
         </div>

@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     "iPhone Mombasa",
     "Samsung Kenya",
     "buy iPhone Kenya",
-    "Galaxy S25 Ultra Kenya",
+    "Galaxy S26 Ultra Kenya",
     "iPhone Uganda",
     "trade-in Kenya",
     "MAHANDI TECH SUPPLIERS"

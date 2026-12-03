@@ -116,8 +116,8 @@ if (unverified.rows[0].n === 0) pass("all published reviews verified");
 else fail("verified flag", `${unverified.rows[0].n} published reviews not verified`);
 
 // The seeded wall must match src/lib/data/reviews.ts (regenerate with `npm run db:reviews`).
-if (c.published_reviews === 160) pass("review wall size", "160 published");
-else fail("review wall size", `expected 160 published reviews, found ${c.published_reviews}`);
+if (c.published_reviews === 210) pass("review wall size", "210 published");
+else fail("review wall size", `expected 210 published reviews, found ${c.published_reviews}`);
 
 // Every regional market must carry the 24-hour promise; rest of world is the exception.
 const slow = await db.query(`select code from countries where code <> 'US' and delivery_eta not like '%24 hours%'`);

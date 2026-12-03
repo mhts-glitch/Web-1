@@ -3,14 +3,36 @@ export type Condition = "brand-new" | "certified-pre-owned";
 export type PurchaseType = "full" | "installment" | "trade-in";
 export type CurrencyCode = "KES" | "UGX" | "RWF" | "ZMW" | "USD" | "MWK" | "TZS" | "ZIG";
 
+/**
+ * Full technical specification sheet, mirroring the fields Apple and Samsung
+ * publish on their own product pages. Every value is a display-ready string so
+ * the product page, the comparison tool and the AI concierge render the same
+ * wording.
+ */
 export type ProductSpecs = {
   display: string;
+  displayResolution: string;
   chip: string;
+  ram?: string;
   camera: string;
+  frontCamera: string;
+  video: string;
   battery: string;
+  charging: string;
   connectivity: string;
   sim: string;
+  waterResistance: string;
+  dimensions: string;
+  weight: string;
+  biometrics: string;
   os: string;
+};
+
+/** One official finish, with the studio image that belongs to that finish. */
+export type ProductColor = {
+  name: string;
+  hex: string;
+  image: string;
 };
 
 export type ProductVariant = {
@@ -35,11 +57,17 @@ export type Product = {
   description: string;
   image: string;
   gallery: string[];
+  /** Every official finish, in the order the manufacturer lists them. */
+  colors: ProductColor[];
+  /** Finish name → studio image, so a colour click can never show the wrong device. */
+  colorImages: Record<string, string>;
   video?: string;
   specs: ProductSpecs;
   highlights: string[];
   featured: boolean;
   newArrival: boolean;
+  /** First day the device went on sale, ISO date. Drives the review-timeline guard. */
+  releaseDate: string;
   createdAt: string;
 };
 

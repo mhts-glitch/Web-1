@@ -36,7 +36,7 @@ export function Hero() {
       >
         <Image
           src="/images/hero-duo.webp"
-          alt="iPhone 16 Pro Max in Desert Titanium and Samsung Galaxy S25 Ultra in Titanium on a stone plinth"
+          alt="iPhone 18 Pro Max and Samsung Galaxy S26 Ultra studio shot on a stone plinth"
           fill
           priority
           sizes="100vw"

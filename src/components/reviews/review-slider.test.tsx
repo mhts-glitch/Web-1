@@ -44,10 +44,10 @@ describe("ReviewSlider", () => {
   it("lists every market with its share of the wall", () => {
     render(<ReviewSlider reviews={SEED_REVIEWS} />);
 
-    expect(screen.getByRole("button", { name: /^All\s*160$/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Kenya\s*44/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Malawi\s*12/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /International\s*5/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^All\s*210$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Kenya\s*58/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Malawi\s*16/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /International\s*6/ })).toBeInTheDocument();
   });
 
   it("draws the seven-month timeline as one bar per month", () => {
@@ -57,14 +57,14 @@ describe("ReviewSlider", () => {
     expect(screen.getByText(/May 2026 – Dec 2026/)).toBeInTheDocument();
 
     const expected: [string, number][] = [
-      ["May 2026", 20],
-      ["Jun 2026", 23],
-      ["Jul 2026", 23],
-      ["Aug 2026", 23],
-      ["Sep 2026", 23],
-      ["Oct 2026", 23],
-      ["Nov 2026", 23],
-      ["Dec 2026", 2]
+      ["May 2026", 29],
+      ["Jun 2026", 30],
+      ["Jul 2026", 30],
+      ["Aug 2026", 30],
+      ["Sep 2026", 29],
+      ["Oct 2026", 29],
+      ["Nov 2026", 29],
+      ["Dec 2026", 4]
     ];
     for (const [label, count] of expected) {
       expect(screen.getByRole("button", { name: `${label}, ${count} reviews` }), label).toBeInTheDocument();
@@ -74,27 +74,27 @@ describe("ReviewSlider", () => {
   it("shows three cards per page on desktop and one on a phone", () => {
     const { unmount } = render(<ReviewSlider reviews={SEED_REVIEWS} />);
     expect(screen.getAllByRole("article")).toHaveLength(3);
-    expect(screen.getByText("1–3 of 160")).toBeInTheDocument();
+    expect(screen.getByText("1–3 of 210")).toBeInTheDocument();
     unmount();
 
     stubMatchMedia(false);
     render(<ReviewSlider reviews={SEED_REVIEWS} />);
     expect(screen.getAllByRole("article")).toHaveLength(1);
-    expect(screen.getByText("1–1 of 160")).toBeInTheDocument();
+    expect(screen.getByText("1–1 of 210")).toBeInTheDocument();
   });
 
   it("honours perView", () => {
     render(<ReviewSlider reviews={SEED_REVIEWS} perView={2} />);
     expect(screen.getAllByRole("article")).toHaveLength(2);
-    expect(screen.getByText("1–2 of 160")).toBeInTheDocument();
+    expect(screen.getByText("1–2 of 210")).toBeInTheDocument();
   });
 
   it("filters to one market and keeps that market's timeline", () => {
     render(<ReviewSlider reviews={SEED_REVIEWS} />);
-    fireEvent.click(screen.getByRole("button", { name: /Uganda\s*25/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Uganda\s*33/ }));
 
-    expect(screen.getByText("1–3 of 25")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "May 2026, 3 reviews" })).toBeInTheDocument();
+    expect(screen.getByText("1–3 of 33")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "May 2026, 4 reviews" })).toBeInTheDocument();
     expect(screen.getByText(/Review timeline · 7 months/)).toBeInTheDocument();
 
     const uganda = SEED_REVIEWS.filter((review) => review.country === "Uganda").map((review) => review.customerName);
@@ -106,9 +106,9 @@ describe("ReviewSlider", () => {
 
   it("filters to one month and can show every month again", () => {
     render(<ReviewSlider reviews={SEED_REVIEWS} />);
-    fireEvent.click(screen.getByRole("button", { name: "May 2026, 20 reviews" }));
+    fireEvent.click(screen.getByRole("button", { name: "May 2026, 29 reviews" }));
 
-    expect(screen.getByText("1–3 of 20")).toBeInTheDocument();
+    expect(screen.getByText("1–3 of 29")).toBeInTheDocument();
     expect(screen.getByText(/Showing May 2026/)).toBeInTheDocument();
     const cards = screen.getAllByRole("article");
     for (const card of cards) {
@@ -116,7 +116,7 @@ describe("ReviewSlider", () => {
     }
 
     fireEvent.click(screen.getByRole("button", { name: /show all months/i }));
-    expect(screen.getByText("1–3 of 160")).toBeInTheDocument();
+    expect(screen.getByText("1–3 of 210")).toBeInTheDocument();
   });
 
   it("opens on a timeline mix and can switch to newest first", () => {
@@ -135,15 +135,15 @@ describe("ReviewSlider", () => {
   it("pages forward and back", () => {
     render(<ReviewSlider reviews={SEED_REVIEWS} />);
     fireEvent.click(screen.getByRole("button", { name: "Next reviews" }));
-    expect(screen.getByText("4–6 of 160")).toBeInTheDocument();
+    expect(screen.getByText("4–6 of 210")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Previous reviews" }));
-    expect(screen.getByText("1–3 of 160")).toBeInTheDocument();
+    expect(screen.getByText("1–3 of 210")).toBeInTheDocument();
   });
 
   it("can be embedded without the filter panel", () => {
     render(<ReviewSlider reviews={SEED_REVIEWS} showFilters={false} />);
     expect(screen.queryByRole("button", { name: /Review timeline/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^All\s*160$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^All\s*210$/ })).toBeNull();
     expect(screen.getAllByRole("article")).toHaveLength(3);
   });
 });

@@ -16,14 +16,27 @@ import { LOGISTICS } from "@/lib/constants";
 import { buildProductEnquiryMessage } from "@/lib/whatsapp";
 import { ContactChannels } from "@/components/checkout/contact-channels";
 
-export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
+export function ProductPurchasePanel({
+  product,
+  color: colorProp,
+  onColorChange
+}: {
+  product: CatalogProduct;
+  /** Selected finish name, owned by the product page so the gallery can mirror it. */
+  color?: string;
+  onColorChange?: (color: string) => void;
+}) {
   const { currency, price, convert, country, city } = useRegion();
   const add = useCartStore((state) => state.add);
   const router = useRouter();
 
   const storages = useMemo(() => Array.from(new Set(product.variants.map((v) => v.storage))), [product]);
+  const availableConditions = useMemo(
+    () => Array.from(new Set(product.variants.map((v) => v.condition))),
+    [product]
+  );
   const [storage, setStorage] = useState(storages[0] ?? "");
-  const [condition, setCondition] = useState<Condition>("brand-new");
+  const [condition, setCondition] = useState<Condition>(availableConditions[0] ?? "brand-new");
   const colorOptions = useMemo(
     () =>
       Array.from(
@@ -33,7 +46,8 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
       ),
     [product, storage, condition]
   );
-  const [color, setColor] = useState(colorOptions[0]?.color ?? "");
+  const [internalColor, setInternalColor] = useState(colorOptions[0]?.color ?? "");
+  const activeColor = colorProp !== undefined ? colorProp : internalColor;
   const [purchaseType, setPurchaseType] = useState<PurchaseType>("full");
   const [quantity, setQuantity] = useState(1);
   const [depositPercent, setDepositPercent] = useState(40);
@@ -41,7 +55,7 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
 
   const variant: ProductVariant | undefined =
     product.variants.find(
-      (entry) => entry.storage === storage && entry.condition === condition && entry.color === color
+      (entry) => entry.storage === storage && entry.condition === condition && entry.color === activeColor
     ) ?? colorOptions[0];
 
   const priceCents = variant?.priceUsdCents ?? 0;
@@ -70,6 +84,72 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
     if (redirect) router.push("/cart");
   }
 
+  /* Reserve: create an order intent for this exact configuration, then hand off to WhatsApp. */
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [reserveBusy, setReserveBusy] = useState(false);
+  const [reserveForm, setReserveForm] = useState({
+    fullName: "",
+    phone: "",
+    city: country.cities[0] ?? ""
+  });
+
+  async function handleReserve(event: React.FormEvent) {
+    event.preventDefault();
+    if (!variant) return;
+    if (!reserveForm.fullName || reserveForm.fullName.trim().length < 2) {
+      toast.error("Please enter your full name.");
+      return;
+    }
+    if (!reserveForm.phone || reserveForm.phone.trim().length < 7) {
+      toast.error("Please enter a reachable phone number.");
+      return;
+    }
+    if (!reserveForm.city) {
+      toast.error("Please enter your city.");
+      return;
+    }
+    setReserveBusy(true);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: reserveForm.fullName.trim(),
+          phone: reserveForm.phone.trim(),
+          email: "",
+          countryCode: country.code,
+          city: reserveForm.city.trim(),
+          address: "",
+          notes: `Reserve — ${product.name}`,
+          paymentMethod: country.paymentMethods[0]?.name ?? "",
+          items: [
+            {
+              productId: product.id,
+              variantId: variant.id,
+              quantity: 1,
+              purchaseType: "full"
+            }
+          ]
+        })
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        whatsappUrl?: string;
+        reference?: string;
+      };
+      if (!response.ok || !data.ok || !data.whatsappUrl) {
+        throw new Error(data.error ?? "We could not reserve that order. Please try again or message us on WhatsApp.");
+      }
+      track({ name: "order_created", valueUsdCents: priceCents, metadata: { reference: data.reference } });
+      window.location.href = data.whatsappUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Something went wrong. Please try WhatsApp.");
+    } finally {
+      setReserveBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-8">
       <div>
@@ -95,27 +175,37 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
           <p className="text-[11px] text-ivory/30">{variant?.stock ? `${variant.stock} in stock` : "On request"}</p>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {(["brand-new", "certified-pre-owned"] as Condition[]).map((entry) => (
-            <button
-              key={entry}
-              type="button"
-              onClick={() => {
-                setCondition(entry);
-                setColor("");
-              }}
-              className={cn(
-                "rounded-2xl border px-4 py-3 text-left transition-colors",
-                condition === entry ? "border-champagne/55 bg-champagne/[0.08]" : "border-white/10 hover:border-white/25"
-              )}
-            >
-              <span className="block text-[13px] font-medium text-ivory">
-                {entry === "brand-new" ? "Brand new" : "Certified pre-owned"}
-              </span>
-              <span className="mt-0.5 block text-[11px] text-ivory/40">
-                {entry === "brand-new" ? "Sealed · full warranty" : "Inspected · 6-month warranty"}
-              </span>
-            </button>
-          ))}
+          {availableConditions.map((entry) => {
+            const available = product.variants.some((v) => v.condition === entry && v.stock > 0);
+            return (
+              <button
+                key={entry}
+                type="button"
+                onClick={() => {
+                  setCondition(entry);
+                  setInternalColor("");
+                  setStorage(
+                    storages.find((s) => product.variants.some((v) => v.storage === s && v.condition === entry)) ??
+                      storages[0] ??
+                    ""
+                  );
+                }}
+                className={cn(
+                  "rounded-2xl border px-4 py-3 text-left transition-colors",
+                  condition === entry ? "border-champagne/55 bg-champagne/[0.08]" : "border-white/10 hover:border-white/25",
+                  !available && "opacity-40"
+                )}
+                disabled={!available}
+              >
+                <span className="block text-[13px] font-medium text-ivory">
+                  {entry === "brand-new" ? "Brand new" : "Certified pre-owned"}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-ivory/40">
+                  {entry === "brand-new" ? "Sealed · full warranty" : "Inspected · 6-month warranty"}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -130,13 +220,14 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
                 type="button"
                 onClick={() => {
                   setStorage(entry);
-                  setColor("");
+                  setInternalColor("");
                 }}
                 className={cn(
                   "rounded-full border px-4 py-2 text-[13px] transition-colors",
                   storage === entry ? "border-ivory bg-ivory text-ink" : "border-white/12 text-ivory/60 hover:text-ivory",
                   !available && "opacity-40"
                 )}
+                disabled={!available}
               >
                 {entry}
               </button>
@@ -148,24 +239,30 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
       <div>
         <div className="mb-3 flex items-center justify-between">
           <p className="text-[10.5px] uppercase tracking-[0.2em] text-ivory/40">Finish</p>
-          <p className="text-[11px] text-ivory/50">{color || colorOptions[0]?.color}</p>
+          <p className="text-[11px] text-ivory/50">{activeColor || colorOptions[0]?.color}</p>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          {colorOptions.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => setColor(entry.color)}
-              aria-label={entry.color}
-              aria-pressed={(color || colorOptions[0]?.color) === entry.color}
-              className={cn(
-                "grid size-9 place-items-center rounded-full border-2 transition-all",
-                (color || colorOptions[0]?.color) === entry.color ? "border-champagne" : "border-white/15 hover:border-white/35"
-              )}
-            >
-              <span className="size-6 rounded-full" style={{ backgroundColor: entry.colorHex }} />
-            </button>
-          ))}
+          {colorOptions.map((entry) => {
+            const pressed = (colorProp !== undefined ? colorProp : internalColor) === entry.color;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => {
+                  setInternalColor(entry.color);
+                  onColorChange?.(entry.color);
+                }}
+                aria-label={entry.color}
+                aria-pressed={pressed}
+                className={cn(
+                  "grid size-9 place-items-center rounded-full border-2 transition-all",
+                  pressed ? "border-champagne" : "border-white/15 hover:border-white/35"
+                )}
+              >
+                <span className="size-6 rounded-full" style={{ backgroundColor: entry.colorHex }} />
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -262,9 +359,60 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
           Add to bag
         </Button>
       </div>
-      <Button size="lg" variant="gold" className="w-full" onClick={() => addToBag(true)}>
-        Reserve — confirm on WhatsApp
-      </Button>
+      {reserveOpen ? (
+        <form onSubmit={handleReserve} className="mt-4 space-y-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <LabelLike>Full name</LabelLike>
+              <input
+                type="text"
+                autoComplete="name"
+                value={reserveForm.fullName}
+                onChange={(event) => setReserveForm({ ...reserveForm, fullName: event.target.value })}
+                className="mt-2 w-full rounded-xl border border-white/12 bg-graphite px-3 py-2.5 text-[13px] text-ivory focus:border-champagne/50 focus:outline-none"
+              />
+            </div>
+            <div>
+              <LabelLike>WhatsApp number</LabelLike>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={reserveForm.phone}
+                onChange={(event) => setReserveForm({ ...reserveForm, phone: event.target.value })}
+                placeholder="+254 7…"
+                className="mt-2 w-full rounded-xl border border-white/12 bg-graphite px-3 py-2.5 text-[13px] text-ivory focus:border-champagne/50 focus:outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <LabelLike>City</LabelLike>
+            <input
+              type="text"
+              autoComplete="city"
+              value={reserveForm.city}
+              onChange={(event) => setReserveForm({ ...reserveForm, city: event.target.value })}
+              placeholder="e.g. Mombasa"
+              className="mt-2 w-full rounded-xl border border-white/12 bg-graphite px-3 py-2.5 text-[13px] text-ivory focus:border-champagne/50 focus:outline-none"
+            />
+          </div>
+          <p className="text-[11px] text-ivory/40">
+            We will reserve this exact configuration and message you on WhatsApp with payment and delivery details.
+          </p>
+          <div className="flex gap-3">
+            <Button type="button" variant="outline" size="lg" onClick={() => setReserveOpen(false)}>
+              Back
+            </Button>
+            <Button type="submit" size="lg" variant="whatsapp" className="flex-1" disabled={reserveBusy}>
+              {reserveBusy ? "Reserving…" : "Reserve and open WhatsApp"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button size="lg" variant="gold" className="w-full" onClick={() => setReserveOpen(true)}>
+          Reserve — confirm on WhatsApp
+        </Button>
+      )}
 
       <div className="space-y-2.5 border-t border-white/8 pt-5 text-[12px] text-ivory/40">
         <p className="flex items-center gap-2">
@@ -295,7 +443,7 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
           message={buildProductEnquiryMessage({
             productName: product.name,
             storage,
-            color,
+            color: activeColor,
             condition: condition === "brand-new" ? "Brand new" : "Certified pre-owned",
             priceLocal: price(priceCents),
             countryName: country.name,
@@ -305,4 +453,8 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
       </div>
     </div>
   );
+}
+
+function LabelLike({ children }: { children: React.ReactNode }) {
+  return <p className="text-[10px] uppercase tracking-[0.2em] text-ivory/35">{children}</p>;
 }
