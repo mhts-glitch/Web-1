@@ -10,6 +10,7 @@ import { useCartStore } from "@/store/cart";
 import { useRegion } from "@/store/region";
 import { getVariantById } from "@/lib/data/catalog";
 import { calculateInstallment, formatMoney } from "@/lib/currency";
+import { readOrderResponse, type OrderConfirmation } from "@/lib/orders-response";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -20,21 +21,12 @@ import { cn } from "@/lib/utils";
 
 type Stage = "bag" | "details" | "reserved";
 
-type OrderResult = {
-  reference: string;
-  totalLocal: number;
-  totalUsdCents: number;
-  currency: string;
-  whatsappUrl: string;
-  whatsappText: string;
-};
-
 export function CheckoutFlow({ user }: { user: { fullName: string; email: string; phone: string | null } | null }) {
   const cart = useCartStore();
   const { country, city, currency, rates, markupBps, price, convert, setCountry, setCity } = useRegion();
   const [stage, setStage] = useState<Stage>("bag");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<OrderResult | null>(null);
+  const [result, setResult] = useState<OrderConfirmation | null>(null);
   const [form, setForm] = useState({
     fullName: user?.fullName ?? "",
     phone: user?.phone ?? "",
@@ -94,20 +86,19 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
           }))
         })
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string } & Partial<OrderResult>;
-      if (!response.ok || !data.ok || !data.reference) {
-        throw new Error(data.error ?? "Order could not be created");
+      let body: unknown = null;
+      try {
+        body = await response.json();
+      } catch {
+        // A proxy or platform error page is not JSON; the status check below reports it.
       }
-      setResult({
-        reference: data.reference,
-        totalLocal: data.totalLocal ?? totalLocal,
-        totalUsdCents: data.totalUsdCents ?? totalUsd,
-        currency: data.currency ?? currency,
-        whatsappUrl: data.whatsappUrl ?? "",
-        whatsappText: data.whatsappText ?? ""
-      });
+      const outcome = readOrderResponse(response, body, { totalLocal, totalUsdCents: totalUsd, currency });
+      if (!outcome.ok) {
+        throw new Error(outcome.error ?? "Order could not be created");
+      }
+      setResult(outcome.order);
       setStage("reserved");
-      track({ name: "order_created", valueUsdCents: data.totalUsdCents ?? totalUsd, metadata: { reference: data.reference } });
+      track({ name: "order_created", valueUsdCents: outcome.order.totalUsdCents, metadata: { reference: outcome.order.reference } });
       cart.clear();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong. Please try WhatsApp.");
