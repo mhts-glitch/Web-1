@@ -34,6 +34,8 @@ export type Promotion = {
 
 export type BulkTier = { minQuantity: number; percent: number };
 
+import type { BackgroundConfig } from "./backgrounds";
+
 /** "Spin for an extra %" — a reward wheel for WhatsApp subscribers. */
 export type SpinWheelConfig = {
   enabled: boolean;
@@ -47,6 +49,7 @@ export type PromoConfig = {
   promotions: Promotion[];
   bulkTiers: BulkTier[];
   spinWheel?: SpinWheelConfig;
+  backgrounds?: BackgroundConfig;
 };
 
 export const EMPTY_PROMO_CONFIG: PromoConfig = { promotions: [], bulkTiers: [] };

@@ -455,3 +455,120 @@ main#main {
 }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* =========================================================
+   Background effects (admin: Offers & discounts → Background & effects)
+   ========================================================= */
+.silk {
+  position: absolute;
+  left: -30vw;
+  width: 160vw;
+  height: 22vh;
+  border-radius: 50%;
+  filter: blur(42px);
+  opacity: 0.3;
+  mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent 5%, rgba(200, 171, 116, 0.34) 30%, rgba(246, 235, 213, 0.2) 50%, rgba(143, 116, 72, 0.3) 70%, transparent 95%);
+  will-change: transform;
+}
+.silk-a { top: 16vh; animation: silk-a 28s ease-in-out infinite alternate; }
+.silk-b { top: 60vh; height: 15vh; opacity: 0.2; animation: silk-b 36s ease-in-out infinite alternate; }
+@keyframes silk-a {
+  0% { transform: translate3d(-6vw, 0, 0) rotate(-9deg) scaleY(1); }
+  50% { transform: translate3d(4vw, -5vh, 0) rotate(-3deg) scaleY(1.4); }
+  100% { transform: translate3d(9vw, 3vh, 0) rotate(-11deg) scaleY(0.85); }
+}
+@keyframes silk-b {
+  0% { transform: translate3d(8vw, 0, 0) rotate(7deg) scaleY(0.9); }
+  50% { transform: translate3d(-3vw, 4vh, 0) rotate(2deg) scaleY(1.3); }
+  100% { transform: translate3d(-9vw, -3vh, 0) rotate(9deg) scaleY(1); }
+}
+.ambient-spot {
+  background: radial-gradient(560px circle at var(--spot-x) var(--spot-y), rgba(200, 171, 116, 0.09), transparent 60%);
+}
+.ambient-grid-reveal {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(200, 171, 116, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200, 171, 116, 0.11) 1px, transparent 1px);
+  background-size: 36px 36px;
+  -webkit-mask-image: radial-gradient(240px circle at var(--spot-x) var(--spot-y), #000, transparent 78%);
+  mask-image: radial-gradient(240px circle at var(--spot-x) var(--spot-y), #000, transparent 78%);
+}
+.ambient-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 120% 90% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.6) 100%);
+  animation: vignette-breathe 11s ease-in-out infinite;
+}
+@keyframes vignette-breathe {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* Parallax depth tiles */
+.depth-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background-repeat: repeat;
+  will-change: transform;
+}
+.depth-far {
+  opacity: 0.55;
+  background-size: 1200px 900px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900'%3E%3Cg fill='none' stroke='%23c8ab74' stroke-opacity='.07'%3E%3Ccircle cx='180' cy='210' r='150'/%3E%3Ccircle cx='180' cy='210' r='96'/%3E%3Ccircle cx='980' cy='620' r='210'/%3E%3Ccircle cx='620' cy='80' r='60'/%3E%3C/g%3E%3C/svg%3E");
+}
+.depth-mid {
+  background-size: 1000px 1100px;
+  background-image: radial-gradient(circle at 12% 30%, rgba(231, 213, 178, 0.06) 0, transparent 90px),
+    radial-gradient(circle at 82% 62%, rgba(200, 171, 116, 0.07) 0, transparent 130px),
+    radial-gradient(circle at 50% 92%, rgba(246, 235, 213, 0.05) 0, transparent 70px);
+}
+.depth-near {
+  opacity: 0.8;
+  background-size: 800px 700px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='700'%3E%3Cg fill='none' stroke='%23c8ab74' stroke-opacity='.06'%3E%3Cpath d='M40 120h140l40 40h120'/%3E%3Cpath d='M620 480h-110l-50 50h-90'/%3E%3Cpath d='M720 90v90l-40 40'/%3E%3C/g%3E%3Cg fill='%23c8ab74' fill-opacity='.12'%3E%3Ccircle cx='340' cy='160' r='3'/%3E%3Ccircle cx='370' cy='530' r='3'/%3E%3Ccircle cx='680' cy='220' r='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Circuit traces */
+.circuit-trace { fill: none; stroke: rgba(200, 171, 116, 0.09); stroke-width: 1; }
+.circuit-pad { fill: rgba(200, 171, 116, 0.28); }
+.circuit-pulse {
+  fill: none;
+  stroke: #f6ebd5;
+  stroke-opacity: 0.42;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 45 955;
+  stroke-dashoffset: 1000;
+  animation: circuit-pulse var(--dur, 8s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+@keyframes circuit-pulse { to { stroke-dashoffset: 0; } }
+
+/* Scroll-linked light sweep across each section as it enters */
+.sweep-host::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background: linear-gradient(105deg, transparent 38%, rgba(246, 235, 213, 0.06) 46%, rgba(200, 171, 116, 0.11) 50%, rgba(246, 235, 213, 0.06) 54%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 120% 0;
+}
+.sweep-host.sweep-run::after { animation: light-sweep 1.7s cubic-bezier(0.22, 0.7, 0.2, 1) forwards; }
+@keyframes light-sweep {
+  0% { opacity: 0; background-position: 120% 0; }
+  15% { opacity: 1; }
+  100% { opacity: 0; background-position: -20% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .silk, .ambient-vignette, .circuit-pulse { animation: none !important; }
+  .sweep-host::after { display: none; }
+}

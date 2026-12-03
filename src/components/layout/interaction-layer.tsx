@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { motion, useScroll, useSpring } from "framer-motion";
 import { hasFinePointer, notifyRouteChange, prefersReducedMotion } from "@/lib/motion-fx";
+import { useBackgrounds } from "@/components/backgrounds/use-backgrounds";
 
 /**
  * Site-wide micro-interactions, wired once with delegated listeners so no
@@ -12,15 +13,48 @@ import { hasFinePointer, notifyRouteChange, prefersReducedMotion } from "@/lib/m
  *  - `[data-magnetic]`   → element leans toward the cursor (desktop only)
  *  - scroll progress line under the header
  *  - route-change notifications for shared-element transitions
+ *  - a diagonal light sweep across each page section as it scrolls into view
  */
 export function InteractionLayer() {
   const pathname = usePathname();
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.3 });
 
+  const { lightSweep } = useBackgrounds();
+
   useEffect(() => {
     notifyRouteChange(pathname);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!lightSweep || prefersReducedMotion() || pathname.startsWith("/admin")) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const section = entry.target as HTMLElement;
+          observer.unobserve(section);
+          section.classList.add("sweep-run");
+        });
+      },
+      { threshold: 0.25 }
+    );
+    // Wait a frame so the new page's sections are in the DOM.
+    const frame = requestAnimationFrame(() => {
+      document.querySelectorAll<HTMLElement>("main section").forEach((section) => {
+        if (section.classList.contains("sweep-host")) return;
+        // Leave sections that already use ::after for their own design.
+        if (getComputedStyle(section, "::after").content !== "none") return;
+        if (getComputedStyle(section).position === "static") section.style.position = "relative";
+        section.classList.add("sweep-host");
+        observer.observe(section);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [lightSweep, pathname]);
 
   useEffect(() => {
     if (prefersReducedMotion()) return;

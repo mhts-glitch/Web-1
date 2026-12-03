@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { getSupabaseAdminClient } from "../supabase/admin";
+import { defaultBackgrounds, sanitizeBackgrounds, type BackgroundConfig } from "../backgrounds";
 import {
   DEFAULT_BULK_TIERS,
   EMPTY_PROMO_CONFIG,
@@ -20,6 +21,7 @@ import {
 export const PROMO_TAG = "promotions";
 const BULK_KEY = "bulk_discounts";
 const SPIN_KEY = "spin_wheel";
+const BACKGROUNDS_KEY = "backgrounds";
 
 type PromotionRow = {
   id: string;
@@ -80,16 +82,17 @@ function toRow(promotion: Omit<Promotion, "id"> & { id?: string }) {
 /* Local mode keeps the festive sale and bulk tiers in memory so the site can be reviewed end to end. */
 const globalStore = globalThis as unknown as { __mahandiPromos?: PromoConfig };
 const memoryConfig = (): PromoConfig =>
-  (globalStore.__mahandiPromos ??= { promotions: [defaultDecemberPromotion()], bulkTiers: DEFAULT_BULK_TIERS, spinWheel: DEFAULT_SPIN_WHEEL });
+  (globalStore.__mahandiPromos ??= { promotions: [defaultDecemberPromotion()], bulkTiers: DEFAULT_BULK_TIERS, spinWheel: DEFAULT_SPIN_WHEEL, backgrounds: defaultBackgrounds() });
 
 async function loadPromoConfig(): Promise<PromoConfig> {
   const admin = getSupabaseAdminClient();
   if (!admin) return memoryConfig();
 
-  const [promos, bulk, spin] = await Promise.all([
+  const [promos, bulk, spin, backgrounds] = await Promise.all([
     admin.from("promotions").select("*").order("priority", { ascending: false }).limit(100),
     admin.from("store_settings").select("value").eq("key", BULK_KEY).maybeSingle(),
-    admin.from("store_settings").select("value").eq("key", SPIN_KEY).maybeSingle()
+    admin.from("store_settings").select("value").eq("key", SPIN_KEY).maybeSingle(),
+    admin.from("store_settings").select("value").eq("key", BACKGROUNDS_KEY).maybeSingle()
   ]);
   if (promos.error) console.warn("[mahandi] promotions unavailable:", promos.error.message);
   const tiers = (bulk.data?.value as { tiers?: BulkTier[] } | null)?.tiers ?? [];
@@ -97,7 +100,9 @@ async function loadPromoConfig(): Promise<PromoConfig> {
     promotions: ((promos.data ?? []) as PromotionRow[]).map(mapRow),
     bulkTiers: sortedTiers(tiers),
     // Off until migration 0009 seeds the setting, so nobody can win a bonus the database cannot store.
-    spinWheel: spin.data?.value ? sanitizeSpinWheel(spin.data.value as Partial<SpinWheelConfig>) : { ...DEFAULT_SPIN_WHEEL, enabled: false }
+    spinWheel: spin.data?.value ? sanitizeSpinWheel(spin.data.value as Partial<SpinWheelConfig>) : { ...DEFAULT_SPIN_WHEEL, enabled: false },
+    // No migration needed: until an admin saves, every layer is on with New Year fireworks scheduled.
+    backgrounds: sanitizeBackgrounds(backgrounds.data?.value as Partial<BackgroundConfig> | null)
   };
 }
 
@@ -182,6 +187,22 @@ export async function saveSpinWheel(input: Partial<SpinWheelConfig>, actorId?: s
   const { error } = await admin
     .from("store_settings")
     .upsert({ key: SPIN_KEY, value: clean, updated_by: actorId ?? null, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  bust();
+  return clean;
+}
+
+export async function saveBackgrounds(input: Partial<BackgroundConfig>, actorId?: string) {
+  const clean = sanitizeBackgrounds(input);
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    memoryConfig().backgrounds = clean;
+    bust();
+    return clean;
+  }
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({ key: BACKGROUNDS_KEY, value: clean, updated_by: actorId ?? null, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
   bust();
   return clean;
