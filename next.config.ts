@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion", "recharts"]
   },
+  // The migration runner reads the SQL files at request time.
+  outputFileTracingIncludes: {
+    "/api/admin/migrations": ["./supabase/migrations/*.sql"]
+  },
   async headers() {
     return [
       {

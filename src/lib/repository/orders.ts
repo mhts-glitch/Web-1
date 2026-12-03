@@ -31,6 +31,30 @@ export type PricedLine = {
 };
 
 /**
+ * A database write that failed. Keeps the Postgres/PostgREST error code so the
+ * API route can tell a missing schema from a permission problem without
+ * forwarding the raw database text to the browser.
+ */
+export class OrderPersistenceError extends Error {
+  readonly code: string | null;
+  readonly details: string | null;
+  readonly hint: string | null;
+  readonly stage: "order" | "items";
+
+  constructor(
+    message: string,
+    options: { code?: string | null; details?: string | null; hint?: string | null; stage: "order" | "items" }
+  ) {
+    super(message);
+    this.name = "OrderPersistenceError";
+    this.code = options.code ?? null;
+    this.details = options.details ?? null;
+    this.hint = options.hint ?? null;
+    this.stage = options.stage;
+  }
+}
+
+/**
  * Server-authoritative pricing. Client prices are never trusted: every variant,
  * quantity, and installment configuration is re-resolved here.
  */
@@ -191,7 +215,14 @@ export async function createOrderIntent(input: {
       status: order.status,
       notes: order.notes
     });
-    if (orderError) throw new Error(`Could not save order: ${orderError.message}`);
+    if (orderError) {
+      throw new OrderPersistenceError(`Could not save order: ${orderError.message}`, {
+        code: orderError.code,
+        details: orderError.details,
+        hint: orderError.hint,
+        stage: "order"
+      });
+    }
 
     const { error: itemsError } = await admin.from("order_items").insert(
       orderItems.map((item) => ({
@@ -208,7 +239,20 @@ export async function createOrderIntent(input: {
         configuration: item.configuration
       }))
     );
-    if (itemsError) throw new Error(`Could not save order items: ${itemsError.message}`);
+    if (itemsError) {
+      // Never leave an order intent behind without its lines: it would show up
+      // in the console as a real order with no device attached.
+      const { error: cleanupError } = await admin.from("order_intents").delete().eq("id", order.id);
+      if (cleanupError) {
+        console.error("[mahandi] could not roll back order %s after items failed", order.reference, cleanupError.message);
+      }
+      throw new OrderPersistenceError(`Could not save order items: ${itemsError.message}`, {
+        code: itemsError.code,
+        details: itemsError.details,
+        hint: itemsError.hint,
+        stage: "items"
+      });
+    }
   } else {
     memory.orders.set(order.id, order);
     memory.orderItems.set(order.id, orderItems);

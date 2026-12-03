@@ -156,6 +156,27 @@ Run `npm run verify:db` before deploying. It applies every migration to a real P
 asserts seed counts, country→currency→payment integrity, SKU uniqueness, review distribution across markets, both
 triggers, RLS policy count, and constraint enforcement. This is what caught a duplicate-SKU bug in the generated variant seed.
 
+Every migration is re-runnable — `create ... if not exists`, `create or replace`, `drop ... if exists`, upserts — so
+applying the whole set to a database that already has part of it changes nothing. A test in `src/lib/migrations.test.ts`
+applies them twice and asserts the row counts do not move.
+
+### If checkout fails in production
+
+`POST /api/orders` answers with a specific message and a `code` (`db_schema_missing`, `db_reference_missing`,
+`db_permission_denied`, `db_auth_failed`, `db_conflict`, `db_unavailable`, …). The raw database error stays in the
+function logs, prefixed `[mahandi] order creation failed (<code>)`.
+
+To see the state of the database without reading logs:
+
+```
+https://<your-domain>/api/health/db?key=<CRON_SECRET>
+```
+
+It lists every table the app needs, whether it exists, how many rows it holds, which key the server resolved (name and
+shape only — never the key), and with `&write=1` it runs the real order insert and deletes the row again. The usual
+cause of `db_schema_missing` is a Supabase project that was connected but never had the migrations applied: run them
+from the SQL editor in order, then reload the health URL until `ok` is `true`.
+
 After applying, promote your own account:
 
 ```sql
@@ -176,7 +197,7 @@ Resolution order is publishable → anon, service-role → secret. `/admin/setti
 from (names only, never secrets) so a misconfiguration is diagnosable from the deployed app.
 
 Required in production beyond Supabase: `CRON_SECRET` (the daily FX and alert job returns 401 without it, and it also
-guards `/api/ai/health`), and one AI key — `GROQ_API_KEY`
+guards `/api/ai/health` and `/api/health/db`), and one AI key — `GROQ_API_KEY`
 (recommended, free plan), `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. `NEXT_PUBLIC_SITE_URL` is recommended: without it the
 site falls back to the Vercel production URL for canonical links, the sitemap and reviewer notices. Optional:
 `EXCHANGE_RATE_API_URL`, `UPSTASH_REDIS_REST_*` or `KV_REST_API_*`, WhatsApp Business Platform credentials.

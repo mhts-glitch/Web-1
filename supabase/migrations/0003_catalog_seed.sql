@@ -25,7 +25,9 @@ on conflict (id) do update set
   featured = excluded.featured, new_arrival = excluded.new_arrival;
 
 -- Product media (one hero image per product, verified files in /public/images)
-insert into product_media (product_id, url, alt, position, verified) values
+insert into product_media (product_id, url, alt, position, verified)
+select v.product_id, v.url, v.alt, v.position, v.verified
+from (values
   ('iphone-16-pro-max', '/images/iphone-16-pro-max.webp', 'iPhone 16 Pro Max in Desert Titanium', 0, true),
   ('iphone-16-pro', '/images/iphone-16-pro.webp', 'iPhone 16 Pro', 0, true),
   ('iphone-16', '/images/iphone-16.webp', 'iPhone 16 in Teal', 0, true),
@@ -42,4 +44,7 @@ insert into product_media (product_id, url, alt, position, verified) values
   ('samsung-galaxy-a55', '/images/samsung-a55.webp', 'Samsung Galaxy A55', 0, false),
   ('samsung-galaxy-a35', '/images/samsung-a35.webp', 'Samsung Galaxy A35', 0, false),
   ('samsung-galaxy-a15', '/images/samsung-a15.webp', 'Samsung Galaxy A15', 0, false)
-on conflict do nothing;
+) as v(product_id, url, alt, position, verified)
+where not exists (
+  select 1 from product_media m where m.product_id = v.product_id and m.url = v.url
+);

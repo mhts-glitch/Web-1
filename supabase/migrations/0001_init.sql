@@ -1,5 +1,7 @@
 -- MAHANDI TECH SUPPLIERS — core schema
 -- Run with: supabase db push  (or paste into the Supabase SQL editor in order)
+-- Re-runnable: every statement is guarded (create ... if not exists, create or replace,
+-- drop ... if exists), so pasting this file into the SQL editor a second time is safe.
 
 -- gen_random_uuid() ships in PostgreSQL 13+ core; no extension required.
 
@@ -503,69 +505,114 @@ alter table analytics_sessions enable row level security;
 alter table admin_audit_logs enable row level security;
 
 -- Profiles
+drop policy if exists "profiles self read" on profiles;
 create policy "profiles self read" on profiles for select using (auth.uid() = id or is_staff());
+drop policy if exists "profiles self update" on profiles;
 create policy "profiles self update" on profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+drop policy if exists "profiles staff update" on profiles;
 create policy "profiles staff update" on profiles for update using (is_staff());
 
 -- Addresses / wishlists
+drop policy if exists "addresses own" on addresses;
 create policy "addresses own" on addresses for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "wishlists own" on wishlists;
 create policy "wishlists own" on wishlists for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- Orders: customers see their own; staff see all. Writes go through the server.
+drop policy if exists "orders owner read" on order_intents;
 create policy "orders owner read" on order_intents for select using (auth.uid() = user_id or is_staff());
+drop policy if exists "orders staff write" on order_intents;
 create policy "orders staff write" on order_intents for update using (is_staff());
+drop policy if exists "order items owner read" on order_items;
 create policy "order items owner read" on order_items for select
   using (exists (select 1 from order_intents o where o.id = order_items.order_id and (o.user_id = auth.uid() or is_staff())));
+drop policy if exists "order history owner read" on order_status_history;
 create policy "order history owner read" on order_status_history for select
   using (exists (select 1 from order_intents o where o.id = order_status_history.order_id and (o.user_id = auth.uid() or is_staff())));
 
 -- Trade-ins & installments
+drop policy if exists "tradeins owner read" on trade_in_requests;
 create policy "tradeins owner read" on trade_in_requests for select using (auth.uid() = user_id or is_staff());
+drop policy if exists "tradeins staff write" on trade_in_requests;
 create policy "tradeins staff write" on trade_in_requests for update using (is_staff());
+drop policy if exists "installments owner read" on installment_applications;
 create policy "installments owner read" on installment_applications for select using (auth.uid() = user_id or is_staff());
+drop policy if exists "installments staff write" on installment_applications;
 create policy "installments staff write" on installment_applications for update using (is_staff());
 
 -- Chat
+drop policy if exists "threads owner read" on chat_threads;
 create policy "threads owner read" on chat_threads for select using (auth.uid() = user_id or is_staff());
+drop policy if exists "threads owner insert" on chat_threads;
 create policy "threads owner insert" on chat_threads for insert with check (auth.uid() = user_id);
+drop policy if exists "messages participant read" on chat_messages;
 create policy "messages participant read" on chat_messages for select
   using (exists (select 1 from chat_threads t where t.id = chat_messages.thread_id and (t.user_id = auth.uid() or is_staff())));
+drop policy if exists "messages user insert" on chat_messages;
 create policy "messages user insert" on chat_messages for insert
   with check (
     sender_type = 'user'
     and exists (select 1 from chat_threads t where t.id = chat_messages.thread_id and t.user_id = auth.uid())
   );
+drop policy if exists "messages staff insert" on chat_messages;
 create policy "messages staff insert" on chat_messages for insert with check (is_staff());
 
 -- Public read for catalog & settings
+drop policy if exists "products public read" on products;
 create policy "products public read" on products for select using (active);
+drop policy if exists "variants public read" on product_variants;
 create policy "variants public read" on product_variants for select using (active);
+drop policy if exists "media public read" on product_media;
 create policy "media public read" on product_media for select using (true);
+drop policy if exists "countries public read" on countries;
 create policy "countries public read" on countries for select using (active);
+drop policy if exists "currencies public read" on currencies;
 create policy "currencies public read" on currencies for select using (active);
+drop policy if exists "rates public read" on exchange_rates;
 create policy "rates public read" on exchange_rates for select using (true);
+drop policy if exists "payment methods public read" on payment_methods;
 create policy "payment methods public read" on payment_methods for select using (active);
+drop policy if exists "country payment methods public read" on country_payment_methods;
 create policy "country payment methods public read" on country_payment_methods for select using (true);
+drop policy if exists "settings public read" on store_settings;
 create policy "settings public read" on store_settings for select using (true);
+drop policy if exists "reviews public read" on reviews;
 create policy "reviews public read" on reviews for select using (status = 'published');
 
 -- Staff-only management
+drop policy if exists "products staff write" on products;
 create policy "products staff write" on products for all using (is_staff()) with check (is_staff());
+drop policy if exists "variants staff write" on product_variants;
 create policy "variants staff write" on product_variants for all using (is_staff()) with check (is_staff());
+drop policy if exists "media staff write" on product_media;
 create policy "media staff write" on product_media for all using (is_staff()) with check (is_staff());
+drop policy if exists "countries staff write" on countries;
 create policy "countries staff write" on countries for all using (is_staff()) with check (is_staff());
+drop policy if exists "currencies staff write" on currencies;
 create policy "currencies staff write" on currencies for all using (is_staff()) with check (is_staff());
+drop policy if exists "rates staff write" on exchange_rates;
 create policy "rates staff write" on exchange_rates for all using (is_staff()) with check (is_staff());
+drop policy if exists "payment methods staff write" on payment_methods;
 create policy "payment methods staff write" on payment_methods for all using (is_staff()) with check (is_staff());
+drop policy if exists "country payments staff write" on country_payment_methods;
 create policy "country payments staff write" on country_payment_methods for all using (is_staff()) with check (is_staff());
+drop policy if exists "settings staff write" on store_settings;
 create policy "settings staff write" on store_settings for all using (is_staff()) with check (is_staff());
+drop policy if exists "reviews staff write" on reviews;
 create policy "reviews staff write" on reviews for all using (is_staff()) with check (is_staff());
 
 -- Analytics: insert-only for the public, read for staff
+drop policy if exists "analytics events insert" on analytics_events;
 create policy "analytics events insert" on analytics_events for insert with check (true);
+drop policy if exists "analytics events staff read" on analytics_events;
 create policy "analytics events staff read" on analytics_events for select using (is_staff());
+drop policy if exists "analytics sessions insert" on analytics_sessions;
 create policy "analytics sessions insert" on analytics_sessions for insert with check (true);
+drop policy if exists "analytics sessions staff read" on analytics_sessions;
 create policy "analytics sessions staff read" on analytics_sessions for select using (is_staff());
+drop policy if exists "audit staff read" on admin_audit_logs;
 create policy "audit staff read" on admin_audit_logs for select using (is_staff());
+drop policy if exists "alerts insert" on price_alerts;
 create policy "alerts insert" on price_alerts for insert with check (true);
+drop policy if exists "alerts staff read" on price_alerts;
 create policy "alerts staff read" on price_alerts for select using (is_staff());

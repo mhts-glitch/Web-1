@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics-client";
 import { LOGISTICS } from "@/lib/constants";
-import { buildProductEnquiryMessage } from "@/lib/whatsapp";
+import { buildProductEnquiryMessage, whatsappUrl } from "@/lib/whatsapp";
 import { ContactChannels } from "@/components/checkout/contact-channels";
 
 export function ProductPurchasePanel({
@@ -87,11 +87,27 @@ export function ProductPurchasePanel({
   /* Reserve: create an order intent for this exact configuration, then hand off to WhatsApp. */
   const [reserveOpen, setReserveOpen] = useState(false);
   const [reserveBusy, setReserveBusy] = useState(false);
+  const [reserveError, setReserveError] = useState<string | null>(null);
   const [reserveForm, setReserveForm] = useState({
     fullName: "",
     phone: "",
     city: country.cities[0] ?? ""
   });
+
+  /** Same details the reservation would have carried, so a failed save is never a lost sale. */
+  const reserveFallbackUrl = whatsappUrl(
+    [
+      "Hello MAHANDI TECH SUPPLIERS! 👋 I would like to reserve this device:",
+      `📱 ${product.name} — ${storage}, ${activeColor || colorOptions[0]?.color}, ${
+        condition === "brand-new" ? "Brand new" : "Certified pre-owned"
+      }`,
+      `💰 Listed price: ${price(priceCents)}`,
+      `👤 Name: ${reserveForm.fullName.trim()}`,
+      `📞 WhatsApp: ${reserveForm.phone.trim()}`,
+      `📍 City: ${reserveForm.city.trim()}`,
+      "Please confirm availability and send me the payment details."
+    ].join("\n")
+  );
 
   async function handleReserve(event: React.FormEvent) {
     event.preventDefault();
@@ -109,6 +125,7 @@ export function ProductPurchasePanel({
       return;
     }
     setReserveBusy(true);
+    setReserveError(null);
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
@@ -132,19 +149,21 @@ export function ProductPurchasePanel({
           ]
         })
       });
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        whatsappUrl?: string;
-        reference?: string;
-      };
+      let data: { ok?: boolean; error?: string; whatsappUrl?: string; reference?: string } = {};
+      try {
+        data = (await response.json()) as typeof data;
+      } catch {
+        // A proxy or platform error page is not JSON; the status check below reports it.
+      }
       if (!response.ok || !data.ok || !data.whatsappUrl) {
         throw new Error(data.error ?? "We could not reserve that order. Please try again or message us on WhatsApp.");
       }
       track({ name: "order_created", valueUsdCents: priceCents, metadata: { reference: data.reference } });
       window.location.href = data.whatsappUrl;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Something went wrong. Please try WhatsApp.");
+      const message = error instanceof Error ? error.message : "Something went wrong. Please try WhatsApp.";
+      setReserveError(message);
+      toast.error(message);
     } finally {
       setReserveBusy(false);
     }
@@ -399,6 +418,22 @@ export function ProductPurchasePanel({
           <p className="text-[11px] text-ivory/40">
             We will reserve this exact configuration and message you on WhatsApp with payment and delivery details.
           </p>
+          {reserveError ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-3.5 text-[12px] leading-relaxed text-amber-100/80"
+            >
+              <p>{reserveError}</p>
+              <a
+                href={reserveFallbackUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex items-center gap-1.5 font-medium text-emerald-300 underline-offset-4 hover:underline"
+              >
+                Send this order on WhatsApp instead
+              </a>
+            </div>
+          ) : null}
           <div className="flex gap-3">
             <Button type="button" variant="outline" size="lg" onClick={() => setReserveOpen(false)}>
               Back
@@ -409,7 +444,15 @@ export function ProductPurchasePanel({
           </div>
         </form>
       ) : (
-        <Button size="lg" variant="gold" className="w-full" onClick={() => setReserveOpen(true)}>
+        <Button
+          size="lg"
+          variant="gold"
+          className="w-full"
+          onClick={() => {
+            setReserveOpen(true);
+            setReserveError(null);
+          }}
+        >
           Reserve — confirm on WhatsApp
         </Button>
       )}
