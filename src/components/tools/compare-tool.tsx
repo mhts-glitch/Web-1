@@ -9,6 +9,8 @@ import { useRegion } from "@/store/region";
 import { getStartingPrice } from "@/lib/data/catalog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { usePromotions } from "@/store/promotions";
+import { CompareSlider } from "./compare-slider";
 
 const SPEC_KEYS: Array<{ key: keyof CatalogProduct["specs"]; label: string }> = [
   { key: "display", label: "Display" },
@@ -28,6 +30,7 @@ export function CompareTool({
   initialSlug?: string;
 }) {
   const { price } = useRegion();
+  const { priceFor } = usePromotions();
   const initial = products.find((product) => product.slug === initialSlug) ?? products[0]!;
   const [leftSlug, setLeftSlug] = useState(initial.slug);
   const [rightSlug, setRightSlug] = useState(
@@ -67,7 +70,12 @@ export function CompareTool({
             </div>
             <p className="mt-3 text-[15px] text-ivory">{side.product.name}</p>
             <p className="text-[12px] text-ivory/40">{side.product.shortDescription}</p>
-            <p className="mt-2 text-[14px] text-champagne-light">From {price(getStartingPrice(side.product))}</p>
+            <p className="mt-2 text-[14px] text-champagne-light">
+              From {price(priceFor(side.product, getStartingPrice(side.product)).finalUsdCents)}
+              {priceFor(side.product, getStartingPrice(side.product)).promotion ? (
+                <span className="ml-2 text-[12px] text-ivory/35 line-through">{price(getStartingPrice(side.product))}</span>
+              ) : null}
+            </p>
             <Button asChild size="sm" variant="outline" className="mt-3 w-full">
               <Link href={`/product/${side.product.slug}`}>
                 View device <ArrowRight className="size-3.5" />
@@ -76,6 +84,8 @@ export function CompareTool({
           </div>
         ))}
       </div>
+
+      <CompareSlider left={left} right={right} />
 
       <div className="surface mt-4 overflow-x-auto">
         <table className="w-full min-w-[560px] text-left text-[12.5px]">

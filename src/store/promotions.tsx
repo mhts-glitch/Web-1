@@ -8,7 +8,9 @@ import {
   livePromotions,
   promoPriceFor,
   sortedTiers,
+  isBonusActive,
   type DiscountedLine,
+  type PersonalBonus,
   type PromoConfig,
   type Promotion
 } from "@/lib/promotions";
@@ -22,6 +24,9 @@ type PromoContextValue = {
   promotionFor: (product: { slug: string; brand: string }) => Promotion | null;
   cart: (lines: DiscountedLine[]) => ReturnType<typeof discountCart>;
   tiers: PromoConfig["bulkTiers"];
+  /** The signed-in customer's lucky-spin bonus, if one is usable now. */
+  bonus: PersonalBonus | null;
+  setBonus: (bonus: PersonalBonus | null) => void;
 };
 
 const PromoContext = createContext<PromoContextValue | null>(null);
@@ -30,7 +35,18 @@ const PromoContext = createContext<PromoContextValue | null>(null);
  * Display-only pricing. The server re-prices every order from the database, so
  * nothing here can change what a customer is actually charged.
  */
-export function PromoProvider({ config, children }: { config: PromoConfig; children: ReactNode }) {
+export function PromoProvider({
+  config,
+  bonus: initialBonus = null,
+  children
+}: {
+  config: PromoConfig;
+  bonus?: PersonalBonus | null;
+  children: ReactNode;
+}) {
+  const [bonus, setBonus] = useState<PersonalBonus | null>(initialBonus);
+  // A fresh server render (e.g. after an order used the bonus) wins.
+  useEffect(() => setBonus(initialBonus), [initialBonus?.percent, initialBonus?.expiresAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // Re-evaluate once a minute so a countdown that reaches zero drops the discount.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -40,16 +56,19 @@ export function PromoProvider({ config, children }: { config: PromoConfig; child
 
   const value = useMemo<PromoContextValue>(() => {
     const live = livePromotions(config, now);
+    const activeBonus = isBonusActive(bonus, now) ? bonus : null;
     return {
       config,
       live,
       headline: live.find((promotion) => promotion.showBanner) ?? null,
       priceFor: (product, listUsdCents) => promoPriceFor(product, listUsdCents, config, now),
       promotionFor: (product) => bestPromotionFor(product, config, now),
-      cart: (lines) => discountCart(lines, config, now),
-      tiers: sortedTiers(config.bulkTiers)
+      cart: (lines) => discountCart(lines, config, now, activeBonus),
+      tiers: sortedTiers(config.bulkTiers),
+      bonus: activeBonus,
+      setBonus
     };
-  }, [config, now]);
+  }, [config, now, bonus]);
 
   return <PromoContext.Provider value={value}>{children}</PromoContext.Provider>;
 }
@@ -65,6 +84,8 @@ export function usePromotions(): PromoContextValue {
     priceFor: (product, listUsdCents) => promoPriceFor(product, listUsdCents, EMPTY_PROMO_CONFIG),
     promotionFor: () => null,
     cart: (lines) => discountCart(lines, EMPTY_PROMO_CONFIG),
-    tiers: []
+    tiers: [],
+    bonus: null,
+    setBonus: () => undefined
   };
 }

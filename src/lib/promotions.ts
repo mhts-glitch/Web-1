@@ -34,12 +34,61 @@ export type Promotion = {
 
 export type BulkTier = { minQuantity: number; percent: number };
 
+/** "Spin for an extra %" — a reward wheel for WhatsApp subscribers. */
+export type SpinWheelConfig = {
+  enabled: boolean;
+  /** The percentages on the wheel, e.g. [2, 3, 4, 5]. Smaller values are more likely. */
+  segments: number[];
+  /** How long a won bonus can be used. */
+  validDays: number;
+};
+
 export type PromoConfig = {
   promotions: Promotion[];
   bulkTiers: BulkTier[];
+  spinWheel?: SpinWheelConfig;
 };
 
 export const EMPTY_PROMO_CONFIG: PromoConfig = { promotions: [], bulkTiers: [] };
+
+/** A personal bonus a customer won on the wheel. */
+export type PersonalBonus = { percent: number; expiresAt: string };
+
+export const MAX_SPIN_PERCENT = 10;
+export const SPIN_COOLDOWN_DAYS = 30;
+export const DEFAULT_SPIN_WHEEL: SpinWheelConfig = { enabled: true, segments: [2, 3, 4, 5], validDays: 7 };
+
+export function sanitizeSpinWheel(value: Partial<SpinWheelConfig> | null | undefined): SpinWheelConfig {
+  const segments = Array.from(
+    new Set((value?.segments ?? DEFAULT_SPIN_WHEEL.segments).map((entry) => clampPercent(Number(entry), MAX_SPIN_PERCENT)).filter((entry) => entry > 0))
+  )
+    .sort((a, b) => a - b)
+    .slice(0, 8);
+  return {
+    enabled: Boolean(value?.enabled ?? DEFAULT_SPIN_WHEEL.enabled) && segments.length > 0,
+    segments: segments.length ? segments : DEFAULT_SPIN_WHEEL.segments,
+    validDays: Math.min(30, Math.max(1, Math.round(Number(value?.validDays ?? DEFAULT_SPIN_WHEEL.validDays)) || 7))
+  };
+}
+
+/**
+ * Weighted draw: the smallest prize is the most likely (weights n, n-1, … 1).
+ * `random` is injectable for tests; the server uses crypto randomness.
+ */
+export function drawSpin(segments: number[], random: number): { percent: number; index: number } {
+  const weights = segments.map((_, index) => segments.length - index);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = Math.min(0.999999, Math.max(0, random)) * total;
+  for (let index = 0; index < segments.length; index += 1) {
+    roll -= weights[index]!;
+    if (roll < 0) return { percent: segments[index]!, index };
+  }
+  return { percent: segments[segments.length - 1]!, index: segments.length - 1 };
+}
+
+export function isBonusActive(bonus: PersonalBonus | null | undefined, now: Date = new Date()): bonus is PersonalBonus {
+  return Boolean(bonus && bonus.percent > 0 && Date.parse(bonus.expiresAt) > now.getTime());
+}
 
 /** Hard ceilings so a typo in the console can never give a device away. */
 export const MAX_PROMO_PERCENT = 70;
@@ -120,7 +169,7 @@ export type DiscountedLine = {
   quantity: number;
 };
 
-export function discountCart(lines: DiscountedLine[], config: PromoConfig, now: Date = new Date()) {
+export function discountCart(lines: DiscountedLine[], config: PromoConfig, now: Date = new Date(), bonus?: PersonalBonus | null) {
   let listSubtotal = 0;
   let promoSubtotal = 0;
   const priced = lines.map((line) => {
@@ -132,6 +181,9 @@ export function discountCart(lines: DiscountedLine[], config: PromoConfig, now: 
   const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
   const tier = bulkTierFor(quantity, config.bulkTiers);
   const bulkDiscountUsdCents = tier ? promoSubtotal - applyPercent(promoSubtotal, tier.percent, MAX_BULK_PERCENT) : 0;
+  const afterBulk = promoSubtotal - bulkDiscountUsdCents;
+  const bonusPercent = isBonusActive(bonus, now) && afterBulk > 0 ? clampPercent(bonus.percent, MAX_SPIN_PERCENT) : 0;
+  const bonusDiscountUsdCents = bonusPercent ? afterBulk - applyPercent(afterBulk, bonusPercent, MAX_SPIN_PERCENT) : 0;
   return {
     lines: priced,
     quantity,
@@ -140,7 +192,9 @@ export function discountCart(lines: DiscountedLine[], config: PromoConfig, now: 
     promoSubtotalUsdCents: promoSubtotal,
     bulkTier: tier,
     bulkDiscountUsdCents,
-    discountedSubtotalUsdCents: promoSubtotal - bulkDiscountUsdCents,
+    bonusPercent,
+    bonusDiscountUsdCents,
+    discountedSubtotalUsdCents: afterBulk - bonusDiscountUsdCents,
     nextTier: nextBulkTier(quantity, config.bulkTiers)
   };
 }

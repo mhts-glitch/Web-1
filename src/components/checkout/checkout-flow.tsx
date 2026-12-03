@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { COUNTRIES, LOGISTICS, courierFor } from "@/lib/constants";
+import { Confetti } from "@/components/order/confetti";
+import { OrderProgress } from "@/components/order/order-progress";
 import { ContactChannels } from "@/components/checkout/contact-channels";
 import { track } from "@/lib/analytics-client";
 import { cn } from "@/lib/utils";
@@ -110,6 +112,7 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
         throw new Error(outcome.error ?? "Order could not be created");
       }
       setResult(outcome.order);
+      if (discount.bonusDiscountUsdCents > 0) promos.setBonus(null); // single-use
       setStage("reserved");
       track({ name: "order_created", valueUsdCents: outcome.order.totalUsdCents, metadata: { reference: outcome.order.reference } });
       cart.clear();
@@ -123,10 +126,16 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
   if (result) {
     return (
       <div className="mx-auto max-w-2xl">
+        <Confetti />
         <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="surface p-7 sm:p-10">
-          <span className="grid size-12 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">
+          <motion.span
+            initial={{ scale: 0, rotate: -90 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.1 }}
+            className="grid size-12 place-items-center rounded-full bg-emerald-400/15 text-emerald-300 shadow-[0_0_0_8px_rgba(52,211,153,0.08)]"
+          >
             <Check className="size-6" />
-          </span>
+          </motion.span>
           <p className="eyebrow mt-6">Order intent reserved</p>
           <h1 className="display mt-3 text-[clamp(1.8rem,4vw,2.6rem)]">Reference {result.reference}</h1>
           <p className="mt-4 text-[14px] leading-relaxed text-ivory/55">
@@ -158,6 +167,11 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
             {LOGISTICS.freeDelivery ? (
               <p className="text-[11px] text-ivory/35">Offer applied automatically. No delivery charge was added to your total.</p>
             ) : null}
+          </div>
+
+          <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+            <p className="mb-4 text-[11px] uppercase tracking-[0.18em] text-ivory/35">What happens next</p>
+            <OrderProgress status="pending-contact" />
           </div>
 
           <div className="mt-7">
@@ -496,6 +510,12 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
               <div className="flex justify-between text-emerald-300/90">
                 <span>Bulk discount ({discount.bulkTier.percent}%)</span>
                 <span>−{formatMoney(convert(discount.bulkDiscountUsdCents), currency)}</span>
+              </div>
+            ) : null}
+            {discount.bonusDiscountUsdCents > 0 ? (
+              <div className="flex justify-between text-emerald-200/80">
+                <span>Lucky spin bonus ({discount.bonusPercent}%)</span>
+                <span>−{formatMoney(convert(discount.bonusDiscountUsdCents), currency)}</span>
               </div>
             ) : null}
             <div className="flex justify-between">

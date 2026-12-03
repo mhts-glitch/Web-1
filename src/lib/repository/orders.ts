@@ -13,7 +13,7 @@ import type {
 } from "../types";
 import type { CreateOrderInput } from "../validation";
 import { memory } from "./memory";
-import { discountCart, EMPTY_PROMO_CONFIG, type PromoConfig } from "../promotions";
+import { discountCart, EMPTY_PROMO_CONFIG, type PersonalBonus, type PromoConfig } from "../promotions";
 import type { OrderDiscountDetails } from "../types";
 
 export type PricedLine = {
@@ -72,6 +72,7 @@ export function priceCart(input: {
   shippingUsdCents: number;
   promoConfig?: PromoConfig;
   now?: Date;
+  bonus?: PersonalBonus | null;
 }) {
   const lines: PricedLine[] = [];
   let tradeInCreditUsdCents = 0;
@@ -92,7 +93,8 @@ export function priceCart(input: {
       quantity: item.quantity
     })),
     input.promoConfig ?? EMPTY_PROMO_CONFIG,
-    input.now
+    input.now,
+    input.bonus
   );
 
   resolved.forEach(({ item, product, variant }, index) => {
@@ -126,7 +128,7 @@ export function priceCart(input: {
 
   // Subtotal is what the devices cost after promotions and the bulk tier.
   const subtotalUsdCents = discounted.discountedSubtotalUsdCents;
-  const discountUsdCents = discounted.promoSavingsUsdCents + discounted.bulkDiscountUsdCents;
+  const discountUsdCents = discounted.promoSavingsUsdCents + discounted.bulkDiscountUsdCents + discounted.bonusDiscountUsdCents;
   const netUsdCents = Math.max(0, subtotalUsdCents - tradeInCreditUsdCents);
   const totalUsdCents = netUsdCents + input.shippingUsdCents;
   const toLocal = toLocalAmount;
@@ -140,6 +142,8 @@ export function priceCart(input: {
           promoSavingsUsdCents: discounted.promoSavingsUsdCents,
           bulkPercent: discounted.bulkTier?.percent ?? null,
           bulkDiscountUsdCents: discounted.bulkDiscountUsdCents,
+          bonusPercent: discounted.bonusPercent || null,
+          bonusDiscountUsdCents: discounted.bonusDiscountUsdCents,
           promotions: Array.from(promotions.values())
         }
       : null;
@@ -153,6 +157,8 @@ export function priceCart(input: {
     promoSavingsUsdCents: discounted.promoSavingsUsdCents,
     bulkTier: discounted.bulkTier,
     bulkDiscountUsdCents: discounted.bulkDiscountUsdCents,
+    bonusPercent: discounted.bonusPercent,
+    bonusDiscountUsdCents: discounted.bonusDiscountUsdCents,
     nextTier: discounted.nextTier,
     tradeInCreditUsdCents,
     shippingUsdCents: input.shippingUsdCents,
@@ -199,6 +205,7 @@ export async function createOrderIntent(input: {
   unitsPerUsd: number;
   markupBps: number;
   promoConfig?: PromoConfig;
+  bonus?: PersonalBonus | null;
 }) {
   const country = getCountry(input.data.countryCode);
   const items: CartLineItem[] = input.data.items.map((item) => ({ ...item }));
@@ -208,7 +215,8 @@ export async function createOrderIntent(input: {
     unitsPerUsd: input.unitsPerUsd,
     markupBps: input.markupBps,
     shippingUsdCents: country.shippingUsdCents,
-    promoConfig: input.promoConfig
+    promoConfig: input.promoConfig,
+    bonus: input.bonus
   });
 
   const now = new Date();
@@ -448,4 +456,47 @@ function mapOrderItemRow(row: Record<string, unknown>): OrderItem {
     purchaseType: row.purchase_type as PurchaseType,
     configuration: (row.configuration as Record<string, unknown> | null) ?? null
   };
+}
+export type RecentPurchase = { productName: string; productSlug: string; image: string; city: string; countryCode: string; createdAt: string };
+
+/**
+ * Real recent orders for the storefront's "just reserved" notices.
+ * Only the device, city and time are exposed — never a name or phone number —
+ * and cancelled orders are skipped. Returns [] when there is nothing recent.
+ */
+export async function listRecentPurchases(hours = 72, limit = 8): Promise<RecentPurchase[]> {
+  const since = new Date(Date.now() - hours * 3600_000).toISOString();
+  const toPurchase = (productId: string | null, city: string, countryCode: string, createdAt: string): RecentPurchase | null => {
+    const product = CATALOG.find((entry) => entry.id === productId);
+    if (!product) return null;
+    return { productName: product.name, productSlug: product.slug, image: product.image, city: city.trim().slice(0, 40), countryCode, createdAt };
+  };
+
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { data: orders, error } = await admin
+      .from("order_intents")
+      .select("id, city, country_code, created_at, status")
+      .gte("created_at", since)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error || !orders?.length) return [];
+    const ids = orders.map((order) => order.id as string);
+    const { data: items } = await admin.from("order_items").select("order_id, product_id").in("order_id", ids);
+    const firstItem = new Map<string, string>();
+    (items ?? []).forEach((item) => {
+      if (!firstItem.has(item.order_id as string)) firstItem.set(item.order_id as string, item.product_id as string);
+    });
+    return orders
+      .map((order) => toPurchase(firstItem.get(order.id as string) ?? null, String(order.city), String(order.country_code), String(order.created_at)))
+      .filter((entry): entry is RecentPurchase => entry !== null);
+  }
+
+  return Array.from(memory.orders.values())
+    .filter((order) => order.createdAt >= since && order.status !== "cancelled")
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .slice(0, limit)
+    .map((order) => toPurchase(memory.orderItems.get(order.id)?.[0]?.productId ?? null, order.city, order.countryCode, order.createdAt))
+    .filter((entry): entry is RecentPurchase => entry !== null);
 }

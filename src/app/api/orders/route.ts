@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createOrderSchema } from "@/lib/validation";
 import { createOrderIntent } from "@/lib/repository/orders";
+import { getActiveBonus, markBonusUsed } from "@/lib/repository/spin";
 import { getPromoConfig } from "@/lib/repository/promotions";
 import { formatMoney } from "@/lib/currency";
 import { getSessionUser } from "@/lib/auth";
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
 
   const [rates, user, promoConfig] = await Promise.all([getRateSettings(), getSessionUser(), getPromoConfig()]);
   const region = await getServerRegion({ profileCountry: user?.countryCode });
+  const bonus = await getActiveBonus(user?.id).catch(() => null);
   const unitsPerUsd = rates.rates[region.currency] ?? 1;
 
   try {
@@ -38,8 +40,10 @@ export async function POST(request: Request) {
       currency: region.currency,
       unitsPerUsd,
       markupBps: rates.markupBps,
-      promoConfig
+      promoConfig,
+      bonus
     });
+    if (user && order.discountDetails?.bonusPercent) await markBonusUsed(user.id);
 
     const details = order.discountDetails;
     const toLocal = (cents: number) =>
@@ -48,7 +52,8 @@ export async function POST(request: Request) {
       details && order.discountUsdCents
         ? `${formatMoney(toLocal(order.discountUsdCents), order.currency, { showCode: true })} (${[
             ...details.promotions.map((promo) => `${promo.title} -${promo.percent}%`),
-            details.bulkPercent ? `bulk -${details.bulkPercent}%` : null
+            details.bulkPercent ? `bulk -${details.bulkPercent}%` : null,
+            details.bonusPercent ? `lucky spin -${details.bonusPercent}%` : null
           ]
             .filter(Boolean)
             .join(" + ")})`

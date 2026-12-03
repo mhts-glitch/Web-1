@@ -26,9 +26,20 @@ export function OfferStrip({ className, compact = false }: { className?: string;
     }
   ];
 
+  const short = ["24h delivery", "Free express courier", "Free cover + protector"];
+
   return (
     <div className={cn("border-y border-white/8 bg-white/[0.02]", className)}>
-      <div className="container-luxury grid gap-4 py-4 sm:grid-cols-3">
+      {/* Phones: one slim, swipeable line so the product stays above the fold */}
+      <ul className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-2.5 sm:hidden" aria-label="Included with every order">
+        {items.map((item, index) => (
+          <li key={item.title} className="flex shrink-0 items-center gap-1.5 rounded-full border border-champagne/20 bg-champagne/[0.06] px-3 py-1.5 text-[11.5px] text-ivory/80">
+            <item.icon className="size-3.5 text-champagne" />
+            {short[index]}
+          </li>
+        ))}
+      </ul>
+      <div className="container-luxury hidden gap-4 py-4 sm:grid sm:grid-cols-3">
         {items.map((item) => (
           <div key={item.title} className="flex items-start gap-3">
             <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-champagne/25 bg-champagne/[0.07]">

@@ -8,7 +8,8 @@ const DIR = path.join(process.cwd(), "supabase", "migrations");
 const BASELINE = /^000[1-7]_/;
 /** Objects whose presence proves a migration already ran, for databases set up before the ledger. */
 const FINGERPRINT: Record<string, string> = {
-  "0008_promotions_admin.sql": "select to_regclass('public.promotions') is not null as ok"
+  "0008_promotions_admin.sql": "select to_regclass('public.promotions') is not null as ok",
+  "0009_spin_wheel.sql": "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'spin_used_at') as ok"
 };
 
 export type MigrationStatus = { name: string; applied: boolean; appliedAt: string | null; inferred: boolean };

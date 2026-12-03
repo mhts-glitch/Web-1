@@ -9,6 +9,8 @@ import { useRegion } from "@/store/region";
 import { usePromotions } from "@/store/promotions";
 import { InlineCountdown } from "@/components/marketing/countdown";
 import { useCartStore } from "@/store/cart";
+import { flyToBag } from "@/lib/motion-fx";
+import { getColorImage } from "@/lib/data/catalog";
 import { calculateInstallment, formatMoney } from "@/lib/currency";
 import { readOrderResponse, reserveOrderPayload } from "@/lib/orders-response";
 import { Button } from "@/components/ui/button";
@@ -87,6 +89,7 @@ export function ProductPurchasePanel({
       installment: purchaseType === "installment" ? { depositPercent, months } : undefined
     });
     track({ name: "add_to_cart", productSlug: product.slug, valueUsdCents: priceCents * quantity });
+    flyToBag(document.querySelector("[data-product-media]"), getColorImage(product, activeColor || colorOptions[0]?.color || "") ?? product.image);
     toast.success(`${product.name} added to your bag`);
     if (redirect) router.push("/cart");
   }
@@ -208,7 +211,7 @@ export function ProductPurchasePanel({
               {quote.promotion.title} · -{quote.promotion.discountPercent}%
             </span>
             <span className="text-[11.5px] text-ivory/45">
-              Ends in <InlineCountdown endsAt={quote.promotion.endsAt} className="text-champagne-light" />
+              <InlineCountdown withLabel endsAt={quote.promotion.endsAt} className="text-champagne-light" />
             </span>
           </div>
         ) : null}

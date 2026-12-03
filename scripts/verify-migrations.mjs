@@ -179,6 +179,12 @@ try {
   pass("role escalation blocked");
 }
 try {
+  await db.exec(`update profiles set spin_percent = 70, spin_at = now(), spin_expires_at = now() + interval '30 days' where id = '22222222-2222-2222-2222-222222222222'`);
+  fail("spin bonus self-award blocked", "customer gave themselves a spin bonus");
+} catch {
+  pass("spin bonus self-award blocked");
+}
+try {
   await db.exec(`update profiles set full_name = 'Baraka M' where id = '22222222-2222-2222-2222-222222222222'`);
   pass("customer can still edit own name");
 } catch (error) {
@@ -191,6 +197,10 @@ await db.exec(`
 const promos = await db.query(`select discount_percent::float as pct from promotions where id = 'december-festive'`);
 if (promos.rows[0]?.pct === 30) pass("December promotion seeded");
 else fail("December promotion seeded", JSON.stringify(promos.rows));
+
+const wheel = await db.query(`select value->'segments' as segments from store_settings where key = 'spin_wheel'`);
+if (Array.isArray(wheel.rows[0]?.segments) && wheel.rows[0].segments.length === 4) pass("spin wheel settings seeded");
+else fail("spin wheel settings seeded", JSON.stringify(wheel.rows));
 
 // Constraints: an invalid installment term must be rejected.
 try {

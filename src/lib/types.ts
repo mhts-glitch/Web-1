@@ -152,6 +152,9 @@ export type OrderDiscountDetails = {
   promoSavingsUsdCents: number;
   bulkPercent: number | null;
   bulkDiscountUsdCents: number;
+  /** Personal "lucky spin" bonus applied after the bulk tier. */
+  bonusPercent?: number | null;
+  bonusDiscountUsdCents?: number;
   promotions: Array<{ id: string; title: string; percent: number }>;
 };
 

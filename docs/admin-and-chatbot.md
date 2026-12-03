@@ -67,10 +67,11 @@ customer can no longer promote themselves.
 ### Step 3c — apply the new database migration (one time)
 
 This release adds offers, bulk discounts, WhatsApp opt-in, blocking and the broadcast log
-(`supabase/migrations/0008_promotions_admin.sql`). After the deploy:
+(`supabase/migrations/0008_promotions_admin.sql`), and the subscriber spin wheel
+(`0009_spin_wheel.sql`). After the deploy:
 
 1. Open `/admin/database`.
-2. Click **Apply** next to `0008_promotions_admin.sql`.
+2. Click **Apply** next to `0008_promotions_admin.sql`, then next to `0009_spin_wheel.sql`.
 
 If that page says "Not connected", open Supabase → **SQL Editor → New query**, paste the whole
 contents of the file, and click **Run**. The file is safe to run more than once. Until it is
@@ -96,7 +97,7 @@ order by u.created_at desc;
 | --- | --- |
 | `/admin` | Revenue, pipeline, conversion funnel, country mix, live offers, subscriber count |
 | `/admin/traffic` | **Visitors live now, page views, unique visitors, top pages & devices, countries, cities, phone vs desktop, traffic sources, recent activity** (7/30/90 days) |
-| `/admin/promotions` | **Create, schedule, pause and delete offers** (December sale, flash sales, brand weeks, single devices) and **bulk-purchase discount tiers** |
+| `/admin/promotions` | **Create, schedule, pause and delete offers** (December sale, flash sales, brand weeks, single devices), **bulk-purchase discount tiers**, and the **subscriber spin wheel** (on/off, prizes, how long a prize lasts) |
 | `/admin/broadcasts` | **WhatsApp updates** to opted-in customers — write it yourself or with AI, send automatically or with one-tap links |
 | `/admin/users` | **Every account: search, see orders, make staff/admin, block or unblock** |
 | `/admin/database` | Apply the migrations that ship with new releases |

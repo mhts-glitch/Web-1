@@ -29,7 +29,7 @@ export default async function AdminPromotionsPage() {
           {error} — if the promotions table is missing, apply the latest migration from Database.
         </div>
       ) : null}
-      <PromotionsManager promotions={config.promotions} tiers={config.bulkTiers} products={products} canManage={me.role === "admin"} />
+      <PromotionsManager spinWheel={"spinWheel" in config ? config.spinWheel : undefined} promotions={config.promotions} tiers={config.bulkTiers} products={products} canManage={me.role === "admin"} />
     </div>
   );
 }

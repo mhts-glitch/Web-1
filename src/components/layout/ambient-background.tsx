@@ -1,7 +1,61 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
+import { usePromotions } from "@/store/promotions";
+
+/** Deterministic pseudo-random so flakes are stable between renders. */
+function seeded(index: number, salt: number) {
+  const value = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+/**
+ * Gold snow drifting behind the whole site while a festive-themed offer is
+ * live. It switches itself off when the sale ends (or is paused in the
+ * admin), with no deploy needed.
+ */
+function FestiveSnow() {
+  const [mounted, setMounted] = useState(false);
+  const [count, setCount] = useState(26);
+  useEffect(() => {
+    setMounted(true);
+    setCount(window.innerWidth < 640 ? 16 : 34);
+  }, []);
+  const flakes = useMemo(
+    () =>
+      Array.from({ length: count }, (_, index) => ({
+        left: seeded(index, 1) * 100,
+        size: 2 + seeded(index, 2) * 4,
+        duration: 14 + seeded(index, 3) * 16,
+        delay: -seeded(index, 4) * 30,
+        drift: (seeded(index, 5) - 0.5) * 160
+      })),
+    [count]
+  );
+  if (!mounted) return null;
+  return (
+    <div className="ambient-snow">
+      {flakes.map((flake, index) => (
+        <span
+          key={index}
+          className="snowflake snowflake-ambient"
+          style={
+            {
+              left: `${flake.left}%`,
+              width: flake.size,
+              height: flake.size,
+              animationDuration: `${flake.duration}s`,
+              animationDelay: `${flake.delay}s`,
+              "--drift": `${flake.drift}px`
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
 
 /**
  * Site-wide living background: three slow aurora fields in the brand golds,
@@ -15,6 +69,9 @@ import { useReducedMotion } from "framer-motion";
 export function AmbientBackground() {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const { live } = usePromotions();
+  const pathname = usePathname();
+  const festive = !pathname.startsWith("/admin") && live.some((promotion) => promotion.theme === "festive");
 
   useEffect(() => {
     if (reduce) return;
@@ -43,6 +100,7 @@ export function AmbientBackground() {
       <div className="ambient-grid" />
       <div className="ambient-spot" />
       <div className="ambient-grain" />
+      {festive && !reduce ? <FestiveSnow /> : null}
     </div>
   );
 }

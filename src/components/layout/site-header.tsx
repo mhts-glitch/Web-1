@@ -14,6 +14,7 @@ import { useCartStore } from "@/store/cart";
 import { useWishlistStore } from "@/store/wishlist";
 import { SearchOverlay } from "@/components/search/search-overlay";
 import { Button } from "@/components/ui/button";
+import { BAG_BUMP_EVENT } from "@/lib/motion-fx";
 
 export function SiteHeader({ user }: { user: HeaderUser | null }) {
   const { signOut, busy: signingOut } = useSignOut();
@@ -43,6 +44,12 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
   }, [menuOpen]);
 
   const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+  const [bagBump, setBagBump] = useState(0);
+  useEffect(() => {
+    const onBump = () => setBagBump((value) => value + 1);
+    window.addEventListener(BAG_BUMP_EVENT, onBump);
+    return () => window.removeEventListener(BAG_BUMP_EVENT, onBump);
+  }, []);
 
   return (
     <>
@@ -120,7 +127,16 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
               aria-label={`Shopping bag, ${cartCount} items`}
               className="relative grid size-9 place-items-center rounded-full text-ivory/70 transition-colors hover:bg-white/[0.06] hover:text-ivory"
             >
-              <ShoppingBag className="size-[18px]" />
+              <motion.span
+                key={bagBump}
+                data-bag-target=""
+                initial={bagBump ? { scale: 1.45, rotate: -12 } : false}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 420, damping: 12 }}
+                className="grid place-items-center"
+              >
+                <ShoppingBag className="size-[18px]" />
+              </motion.span>
               {cartCount > 0 ? (
                 <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-champagne text-[9px] font-bold text-ink">
                   {cartCount}

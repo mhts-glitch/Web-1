@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 import { WhatsappUpdatesCard } from "@/components/account/whatsapp-updates-card";
+import { SpinWheelLauncher } from "@/components/marketing/spin-wheel";
 
 export default async function AccountOverviewPage({
   searchParams
@@ -40,6 +41,7 @@ export default async function AccountOverviewPage({
       </div>
 
       <WhatsappUpdatesCard phone={user.phone ?? null} countryCode={user.countryCode ?? null} optIn={Boolean(user.whatsappOptIn)} />
+      <SpinWheelLauncher label="Subscriber reward: spin the wheel" />
 
       <div className="surface p-6">
         <div className="flex items-center justify-between">

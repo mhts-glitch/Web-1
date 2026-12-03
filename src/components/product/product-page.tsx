@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, Check } from "lucide-react";
 import type { CatalogProduct } from "@/lib/types";
@@ -22,6 +22,11 @@ export function ProductPageClient({
   related: CatalogProduct[];
 }) {
   const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name ?? "");
+  // A finish picked on a product card arrives as ?color=…
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("color");
+    if (requested && product.colors.some((entry) => entry.name === requested)) setSelectedColor(requested);
+  }, [product.colors]);
   const lowest = Math.min(...product.variants.map((variant) => variant.priceUsdCents));
   const specRows: Array<[string, string]> = [
     ["Display", product.specs.display],
@@ -58,7 +63,7 @@ export function ProductPageClient({
       </nav>
 
       <section className="container-luxury grid gap-10 py-8 lg:grid-cols-2 lg:gap-16 lg:py-12">
-        <ProductGallery product={product} color={selectedColor} />
+        <ProductGallery product={product} color={selectedColor} onColorChange={setSelectedColor} />
         <div>
           <ProductPurchasePanel product={product} color={selectedColor} onColorChange={setSelectedColor} />
           <div className="mt-6">

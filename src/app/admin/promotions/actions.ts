@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth";
-import { deletePromotion, saveBulkTiers, savePromotion } from "@/lib/repository/promotions";
-import { MAX_BULK_PERCENT, MAX_PROMO_PERCENT } from "@/lib/promotions";
+import { deletePromotion, saveBulkTiers, savePromotion, saveSpinWheel } from "@/lib/repository/promotions";
+import { MAX_BULK_PERCENT, MAX_PROMO_PERCENT, MAX_SPIN_PERCENT } from "@/lib/promotions";
 import { logAdminAction } from "@/lib/repository/users";
 
 const promotionSchema = z
@@ -104,5 +104,25 @@ export async function saveBulkTiersAction(input: unknown) {
     return { ok: true as const, tiers };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Could not save the tiers" };
+  }
+}
+
+const spinSchema = z.object({
+  enabled: z.boolean(),
+  segments: z.array(z.coerce.number().min(1).max(MAX_SPIN_PERCENT, `Maximum ${MAX_SPIN_PERCENT}%`)).min(2, "Add at least two prizes").max(8),
+  validDays: z.coerce.number().int().min(1).max(30)
+});
+
+export async function saveSpinWheelAction(input: unknown) {
+  const actor = await requireOwner();
+  const parsed = spinSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Check the wheel settings" };
+  try {
+    const wheel = await saveSpinWheel(parsed.data, actor.id);
+    await logAdminAction(actor.id, "spin_wheel.update", "store_settings", "spin_wheel", { ...wheel });
+    refresh();
+    return { ok: true as const, wheel };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not save the wheel" };
   }
 }

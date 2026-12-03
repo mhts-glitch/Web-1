@@ -7,7 +7,10 @@ import {
   MAX_BULK_PERCENT,
   MAX_PROMO_PERCENT,
   clampPercent,
+  DEFAULT_SPIN_WHEEL,
   defaultDecemberPromotion,
+  sanitizeSpinWheel,
+  type SpinWheelConfig,
   sortedTiers,
   type BulkTier,
   type PromoConfig,
@@ -16,6 +19,7 @@ import {
 
 export const PROMO_TAG = "promotions";
 const BULK_KEY = "bulk_discounts";
+const SPIN_KEY = "spin_wheel";
 
 type PromotionRow = {
   id: string;
@@ -76,21 +80,24 @@ function toRow(promotion: Omit<Promotion, "id"> & { id?: string }) {
 /* Local mode keeps the festive sale and bulk tiers in memory so the site can be reviewed end to end. */
 const globalStore = globalThis as unknown as { __mahandiPromos?: PromoConfig };
 const memoryConfig = (): PromoConfig =>
-  (globalStore.__mahandiPromos ??= { promotions: [defaultDecemberPromotion()], bulkTiers: DEFAULT_BULK_TIERS });
+  (globalStore.__mahandiPromos ??= { promotions: [defaultDecemberPromotion()], bulkTiers: DEFAULT_BULK_TIERS, spinWheel: DEFAULT_SPIN_WHEEL });
 
 async function loadPromoConfig(): Promise<PromoConfig> {
   const admin = getSupabaseAdminClient();
   if (!admin) return memoryConfig();
 
-  const [promos, bulk] = await Promise.all([
+  const [promos, bulk, spin] = await Promise.all([
     admin.from("promotions").select("*").order("priority", { ascending: false }).limit(100),
-    admin.from("store_settings").select("value").eq("key", BULK_KEY).maybeSingle()
+    admin.from("store_settings").select("value").eq("key", BULK_KEY).maybeSingle(),
+    admin.from("store_settings").select("value").eq("key", SPIN_KEY).maybeSingle()
   ]);
   if (promos.error) console.warn("[mahandi] promotions unavailable:", promos.error.message);
   const tiers = (bulk.data?.value as { tiers?: BulkTier[] } | null)?.tiers ?? [];
   return {
     promotions: ((promos.data ?? []) as PromotionRow[]).map(mapRow),
-    bulkTiers: sortedTiers(tiers)
+    bulkTiers: sortedTiers(tiers),
+    // Off until migration 0009 seeds the setting, so nobody can win a bonus the database cannot store.
+    spinWheel: spin.data?.value ? sanitizeSpinWheel(spin.data.value as Partial<SpinWheelConfig>) : { ...DEFAULT_SPIN_WHEEL, enabled: false }
   };
 }
 
@@ -159,6 +166,22 @@ export async function saveBulkTiers(tiers: BulkTier[], actorId?: string) {
   const { error } = await admin
     .from("store_settings")
     .upsert({ key: BULK_KEY, value: { tiers: clean }, updated_by: actorId ?? null, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  bust();
+  return clean;
+}
+
+export async function saveSpinWheel(input: Partial<SpinWheelConfig>, actorId?: string) {
+  const clean = sanitizeSpinWheel(input);
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    memoryConfig().spinWheel = clean;
+    bust();
+    return clean;
+  }
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({ key: SPIN_KEY, value: clean, updated_by: actorId ?? null, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
   bust();
   return clean;

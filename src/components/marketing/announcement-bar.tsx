@@ -40,7 +40,7 @@ export function AnnouncementBar() {
             <span className="md:hidden"> · up to {headline.discountPercent}% off</span>
           </span>
           <span className="hidden shrink-0 rounded-full bg-ink/85 px-2.5 py-0.5 text-[11px] text-champagne-light sm:inline">
-            Ends in <InlineCountdown endsAt={headline.endsAt} />
+            <InlineCountdown withLabel endsAt={headline.endsAt} />
           </span>
         </Link>
         <button

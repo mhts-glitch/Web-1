@@ -294,3 +294,164 @@ main#main {
   }
   .snowflake { display: none; }
 }
+
+/* ============================================================
+   Interaction layer — ripple, magnetic, progress, transitions
+   ============================================================ */
+.ripple-ink {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 60%);
+  transform: scale(0);
+  animation: ripple 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  z-index: -1;
+}
+@keyframes ripple {
+  to { transform: scale(1); opacity: 0; }
+}
+[data-magnetic] {
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.scroll-progress {
+  background: linear-gradient(90deg, rgba(200, 171, 116, 0), #c8ab74 30%, #f6ebd5 70%, #c8ab74);
+  box-shadow: 0 0 12px rgba(200, 171, 116, 0.6);
+}
+
+/* Shared-element morph: product card image → product page gallery */
+::view-transition-group(product-hero) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+::view-transition-old(product-hero),
+::view-transition-new(product-hero) {
+  height: 100%;
+  object-fit: cover;
+  overflow: hidden;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+}
+
+/* Mobile tab bar: keep the last content clear of it */
+.mobile-tab-bar {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (max-width: 1023px) {
+  body:has(.mobile-tab-bar) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+/* Card tilt + light sweep (desktop pointers only, values set from JS) */
+.tilt-card {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-style: preserve-3d;
+}
+.tilt-card[data-tilting] { transition: transform 80ms linear; }
+.tilt-shine {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 400ms ease;
+  background:
+    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(246, 235, 213, 0.22), transparent 45%),
+    linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.08) 48%, transparent 60%);
+  mix-blend-mode: screen;
+}
+.tilt-card[data-tilting] .tilt-shine { opacity: 1; }
+
+/* Skeleton shimmer */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.045);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(246, 235, 213, 0.09), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+.img-shimmer { background-color: rgba(255, 255, 255, 0.04); }
+.img-shimmer:not([data-loaded])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, transparent, rgba(246, 235, 213, 0.08), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* Countdown: final 24 hours */
+.urgent-pulse {
+  animation: urgent 1.6s ease-in-out infinite;
+}
+@keyframes urgent {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(244, 63, 94, 0); }
+}
+
+/* Ambient festive snow across the whole page */
+.ambient-snow { position: absolute; inset: 0; }
+.snowflake-ambient {
+  animation-name: snowfall-tall;
+  filter: drop-shadow(0 0 4px rgba(231, 213, 178, 0.7));
+}
+@keyframes snowfall-tall {
+  0% { transform: translate3d(0, -20px, 0); opacity: 0; }
+  8% { opacity: 0.85; }
+  92% { opacity: 0.6; }
+  100% { transform: translate3d(var(--drift, 0px), 105vh, 0); opacity: 0; }
+}
+
+/* Hero: floating device stage */
+.hero-float { animation: hero-float 7s ease-in-out infinite; }
+@keyframes hero-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+.hero-shadow { animation: hero-shadow 7s ease-in-out infinite; }
+@keyframes hero-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.55; }
+  50% { transform: scaleX(0.86); opacity: 0.35; }
+}
+
+/* Reviews marquee + stars */
+.marquee-track { animation: marquee-x var(--marquee-duration, 60s) linear infinite; }
+.marquee-pause:hover .marquee-track,
+.marquee-pause:focus-within .marquee-track { animation-play-state: paused; }
+@keyframes marquee-x {
+  to { transform: translateX(-50%); }
+}
+.star-pop { animation: star-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes star-pop {
+  from { transform: scale(0) rotate(-40deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+/* Social proof toast */
+.proof-enter { animation: proof-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes proof-in {
+  from { transform: translateY(16px) scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple-ink, .skeleton::after, .img-shimmer::after, .urgent-pulse, .hero-float, .hero-shadow,
+  .marquee-track, .star-pop, .proof-enter, .snowflake-ambient {
+    animation: none !important;
+  }
+  .tilt-card { transform: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

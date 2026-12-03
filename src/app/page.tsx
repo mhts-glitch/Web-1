@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { SectionHeading, StatBlock } from "@/components/ui/section";
 import { CATALOG, getFeaturedProducts, REVIEWS } from "@/lib/data/catalog";
 import { averageRating } from "@/lib/data/reviews";
-import { ReviewSlider } from "@/components/reviews/review-slider";
+import { ReviewMarquee, AnimatedStars, CountUp } from "@/components/reviews/review-marquee";
 import { COMPANY, COUNTRIES } from "@/lib/constants";
 
 const FRAMES = [
@@ -230,8 +230,15 @@ export default function HomePage() {
 
         <div className="mt-16">
           <SectionHeading eyebrow="Client stories" title="Trust, in their words." />
-          <div className="mt-10">
-            <ReviewSlider reviews={REVIEWS} perView={3} showFilters={false} />
+          <div className="mt-6 flex flex-wrap items-center gap-3 text-[13px] text-ivory/60">
+            <span className="text-[28px] font-medium text-ivory">
+              <CountUp value={averageRating()} decimals={1} />
+            </span>
+            <AnimatedStars rating={averageRating()} size="size-4" />
+            <span>from {REVIEWS.length} verified clients</span>
+          </div>
+          <div className="mt-8">
+            <ReviewMarquee reviews={REVIEWS} />
           </div>
           <Link
             href="/reviews"

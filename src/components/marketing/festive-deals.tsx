@@ -10,6 +10,7 @@ import { useRegion } from "@/store/region";
 import { ProductCard } from "@/components/product/product-card";
 import { Button } from "@/components/ui/button";
 import { CountdownTiles } from "./countdown";
+import { SpinWheelLauncher } from "./spin-wheel";
 import { cn } from "@/lib/utils";
 
 /** Deterministic pseudo-random so server and client render the same flakes. */
@@ -115,7 +116,7 @@ export function FestiveDeals({ products }: { products: CatalogProduct[] }) {
             </div>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg" variant="gold" className="group">
+              <Button asChild size="lg" variant="gold" className="group" data-magnetic="8">
                 <Link href="/shop?offer=1">
                   Shop the sale <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
                 </Link>
@@ -126,6 +127,7 @@ export function FestiveDeals({ products }: { products: CatalogProduct[] }) {
                 </Link>
               </Button>
             </div>
+            <SpinWheelLauncher className="mt-4" />
 
             {tiers.length ? (
               <div className="mt-8 rounded-2xl border border-white/10 bg-ink/40 p-4 backdrop-blur-md">

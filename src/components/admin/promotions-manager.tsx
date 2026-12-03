@@ -8,9 +8,19 @@ import {
   deletePromotionAction,
   saveBulkTiersAction,
   savePromotionAction,
+  saveSpinWheelAction,
   togglePromotionAction
 } from "@/app/admin/promotions/actions";
-import { MAX_BULK_PERCENT, MAX_PROMO_PERCENT, isPromotionLive, type BulkTier, type Promotion } from "@/lib/promotions";
+import {
+  DEFAULT_SPIN_WHEEL,
+  MAX_BULK_PERCENT,
+  MAX_PROMO_PERCENT,
+  MAX_SPIN_PERCENT,
+  isPromotionLive,
+  type BulkTier,
+  type Promotion,
+  type SpinWheelConfig
+} from "@/lib/promotions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
@@ -116,8 +126,10 @@ export function PromotionsManager({
   promotions: initialPromotions,
   tiers: initialTiers,
   products,
-  canManage
+  canManage,
+  spinWheel: initialWheel
 }: {
+  spinWheel?: SpinWheelConfig;
   promotions: Promotion[];
   tiers: BulkTier[];
   products: ProductOption[];
@@ -128,6 +140,21 @@ export function PromotionsManager({
   const [tiers, setTiers] = useState<BulkTier[]>(initialTiers);
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [wheel, setWheel] = useState<SpinWheelConfig>(initialWheel ?? { ...DEFAULT_SPIN_WHEEL, enabled: false });
+  const [segmentsText, setSegmentsText] = useState((initialWheel ?? DEFAULT_SPIN_WHEEL).segments.join(", "));
+
+  function saveWheel(next: SpinWheelConfig) {
+    startTransition(async () => {
+      const response = await saveSpinWheelAction(next);
+      if (!response.ok) {
+        toast.error(response.error);
+        return;
+      }
+      setWheel(response.wheel);
+      setSegmentsText(response.wheel.segments.join(", "));
+      toast.success(response.wheel.enabled ? "Spin wheel is live for WhatsApp subscribers" : "Spin wheel switched off");
+    });
+  }
 
   const sorted = useMemo(
     () => [...promotions].sort((a, b) => Number(isPromotionLive(b)) - Number(isPromotionLive(a)) || Date.parse(b.endsAt) - Date.parse(a.endsAt)),
@@ -486,6 +513,61 @@ export function PromotionsManager({
             </Button>
             <Button type="button" size="sm" disabled={pending} onClick={saveTiers}>
               Save bulk discounts
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {/* Spin wheel */}
+      <div className="surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-[14px] font-medium text-ivory">Subscriber spin wheel</h3>
+            <p className="mt-1 max-w-xl text-[12px] text-ivory/40">
+              Signed-in WhatsApp subscribers spin once every 30 days for an extra % off, applied after offers and bulk tiers. The
+              prize is drawn on the server (smaller prizes are likelier), is single-use and expires. Needs database update 0009.
+            </p>
+          </div>
+          <Badge variant={wheel.enabled ? "success" : "muted"}>{wheel.enabled ? "On" : "Off"}</Badge>
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <Label htmlFor="sw-seg">Prizes (%, comma separated, max {MAX_SPIN_PERCENT})</Label>
+            <input id="sw-seg" disabled={!canManage} className={field} value={segmentsText} onChange={(event) => setSegmentsText(event.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="sw-days">Valid for (days)</Label>
+            <input
+              id="sw-days"
+              type="number"
+              min={1}
+              max={30}
+              disabled={!canManage}
+              className={field}
+              value={wheel.validDays}
+              onChange={(event) => setWheel({ ...wheel, validDays: Number(event.target.value) })}
+            />
+          </div>
+        </div>
+        {canManage ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={pending}
+              onClick={() =>
+                saveWheel({
+                  ...wheel,
+                  segments: segmentsText
+                    .split(/[,\s]+/)
+                    .map(Number)
+                    .filter((value) => Number.isFinite(value) && value > 0)
+                })
+              }
+            >
+              Save wheel
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => saveWheel({ ...wheel, enabled: !wheel.enabled })}>
+              {wheel.enabled ? "Switch off" : "Switch on"}
             </Button>
           </div>
         ) : null}

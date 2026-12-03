@@ -43,7 +43,7 @@ export function WhatsappUpdatesCard({
   }
 
   return (
-    <div className="surface relative overflow-hidden p-6">
+    <div id="whatsapp" className="surface relative scroll-mt-32 overflow-hidden p-6">
       <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-emerald-400/10 blur-3xl" />
       <div className="relative flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">
