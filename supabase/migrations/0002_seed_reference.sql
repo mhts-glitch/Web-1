@@ -24,14 +24,14 @@ insert into exchange_rates (currency, units_per_usd, markup_bps, source) values
 on conflict (currency) do nothing;
 
 insert into countries (code, name, currency, flag, dial_code, cities, delivery_eta, shipping_usd_cents, customs_note) values
-  ('KE', 'Kenya', 'KES', '🇰🇪', '+254', array['Mombasa','Nairobi','Kisumu','Nakuru','Eldoret'], 'Same-day delivery in Mombasa · 24–48h nationwide via DHL / FedEx', 0, 'Same-day delivery across Mombasa, 24–48h nationwide. Free courier delivery on every order.'),
-  ('UG', 'Uganda', 'UGX', '🇺🇬', '+256', array['Kampala','Entebbe','Jinja','Mbarara','Gulu'], '1–2 business days to Kampala via DHL Express', 0, 'Cross-border delivery via DHL Express, coordinated from Mombasa.'),
-  ('RW', 'Rwanda', 'RWF', '🇷🇼', '+250', array['Kigali','Huye','Musanze','Rubavu'], '2–3 business days to Kigali via DHL Express', 0, 'Delivery and destination charges confirmed before payment.'),
-  ('ZM', 'Zambia', 'ZMW', '🇿🇲', '+260', array['Lusaka','Kitwe','Ndola','Livingstone'], '2–4 business days to Lusaka via DHL Express', 0, 'Shipping and clearance confirmed before payment.'),
-  ('ZW', 'Zimbabwe', 'USD', '🇿🇼', '+263', array['Harare','Bulawayo','Mutare','Gweru'], '3–4 business days to Harare via DHL Express', 0, 'USD used at checkout. ZiG is an indicative reference only.'),
-  ('MW', 'Malawi', 'MWK', '🇲🇼', '+265', array['Lilongwe','Blantyre','Mzuzu'], '3–5 business days to Lilongwe via DHL Express', 0, 'Shipping and clearance confirmed before payment.'),
-  ('TZ', 'Tanzania', 'TZS', '🇹🇿', '+255', array['Dar es Salaam','Arusha','Mwanza','Dodoma','Zanzibar'], '1–2 business days to Dar es Salaam via DHL Express', 0, 'Delivery and destination charges confirmed before payment.'),
-  ('US', 'Rest of World', 'USD', '🌍', '+', array[]::text[], '2–5 business days worldwide via DHL Express / FedEx', 0, 'International delivery, insurance, and clearance quoted before payment.')
+  ('KE', 'Kenya', 'KES', '🇰🇪', '+254', array['Mombasa','Nairobi','Kisumu','Nakuru','Eldoret'], 'Same-day in Mombasa · within 24 hours nationwide via DHL / FedEx', 0, 'Same-day delivery across Mombasa and within 24 hours to every Kenyan city. Free courier delivery on every order.'),
+  ('UG', 'Uganda', 'UGX', '🇺🇬', '+256', array['Kampala','Entebbe','Jinja','Mbarara','Gulu'], 'Within 24 hours to Kampala and across Uganda via DHL Express', 0, 'Cross-border delivery via DHL Express, coordinated from Mombasa and delivered within 24 hours; any destination clearance is confirmed before payment.'),
+  ('RW', 'Rwanda', 'RWF', '🇷🇼', '+250', array['Kigali','Huye','Musanze','Rubavu'], 'Within 24 hours to Kigali and across Rwanda via DHL Express', 0, 'Delivery within 24 hours; any applicable destination charges are confirmed before payment.'),
+  ('ZM', 'Zambia', 'ZMW', '🇿🇲', '+260', array['Lusaka','Kitwe','Ndola','Livingstone'], 'Within 24 hours to Lusaka and across Zambia via DHL Express', 0, 'Delivery within 24 hours. Shipping and destination clearance are confirmed before payment.'),
+  ('ZW', 'Zimbabwe', 'USD', '🇿🇼', '+263', array['Harare','Bulawayo','Mutare','Gweru'], 'Within 24 hours to Harare and across Zimbabwe via DHL Express', 0, 'USD is used at checkout. ZiG is shown as an indicative reference only. Delivery within 24 hours.'),
+  ('MW', 'Malawi', 'MWK', '🇲🇼', '+265', array['Lilongwe','Blantyre','Mzuzu'], 'Within 24 hours to Lilongwe and across Malawi via DHL Express', 0, 'Delivery within 24 hours. Shipping and destination clearance are confirmed before payment.'),
+  ('TZ', 'Tanzania', 'TZS', '🇹🇿', '+255', array['Dar es Salaam','Arusha','Mwanza','Dodoma','Zanzibar'], 'Within 24 hours to Dar es Salaam and across Tanzania via DHL Express', 0, 'Delivery within 24 hours; any applicable destination charges are confirmed before payment.'),
+  ('US', 'Rest of World', 'USD', '🌍', '+', array[]::text[], '2–5 business days worldwide via DHL Express / FedEx', 0, 'Rest-of-world delivery, insurance, and clearance are quoted before payment. Our seven regional markets are delivered within 24 hours.')
 on conflict (code) do update set
   name = excluded.name, currency = excluded.currency, cities = excluded.cities,
   delivery_eta = excluded.delivery_eta, shipping_usd_cents = excluded.shipping_usd_cents,

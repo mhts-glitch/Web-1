@@ -19,15 +19,22 @@ export const COMPANY = {
 /**
  * Delivery and current promotional offers.
  *
- * The same-day promise is Mombasa-only; every other market moves through the
- * two courier accounts we hold. Both facts are stated once here and rendered
- * everywhere delivery is mentioned, so copy can never drift between pages.
+ * The promise is one sentence: every market we serve is delivered within 24
+ * hours — same-day in Mombasa for orders confirmed before the cutoff — and the
+ * rest of the world is the single exception, quoted individually. Both facts
+ * are stated once here and rendered everywhere delivery is mentioned, so copy
+ * can never drift between pages, the AI concierge, or the review wall.
  */
 export const LOGISTICS = {
   couriers: ["DHL Express", "FedEx Courier Services"],
   courierLabel: "DHL Express or FedEx Courier Services",
   dispatchCutoff: "15:00 EAT",
   sameDayCities: ["Mombasa"],
+  /** Delivery window for Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi. */
+  regionalWindowHours: 24,
+  regionalWindowLabel: "within 24 hours",
+  /** The only exception to the 24-hour promise. */
+  restOfWorldEta: "2–5 business days",
   /** Free items added to every order while the offer runs. */
   gifts: ["Tempered glass screen protector", "Premium protective back cover"],
   giftsLabel: "Free tempered glass screen protector + premium back cover",
@@ -35,6 +42,9 @@ export const LOGISTICS = {
   offerNote: "Current offer: free express delivery, plus a screen protector and back cover included with every device.",
   trackingNote: "Every parcel carries a DHL or FedEx tracking number, sent to you on WhatsApp with your MTS reference."
 } as const;
+
+/** One line that is safe to render anywhere: the promise plus its exception. */
+export const DELIVERY_PROMISE = `Same-day in Mombasa for confirmed orders before ${LOGISTICS.dispatchCutoff}, and ${LOGISTICS.regionalWindowLabel} to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi. Rest-of-world orders travel by ${LOGISTICS.courierLabel} and typically arrive in ${LOGISTICS.restOfWorldEta}.`;
 
 export function courierFor(countryCode: string) {
   // Kenya runs on both accounts depending on route; long-haul is DHL-first.
@@ -78,9 +88,9 @@ export const COUNTRIES: Country[] = [
       payment("pickup", "Shop Pickup — Mombasa", "Inspect your device at our Mombasa shop and pay on collection."),
       payment("bank", "Bank Transfer", "Request verified bank details from our team. Never send money to unconfirmed accounts.")
     ],
-    deliveryEta: "Same-day delivery in Mombasa · 24–48h nationwide via DHL / FedEx",
+    deliveryEta: "Same-day in Mombasa · within 24 hours nationwide via DHL / FedEx",
     shippingUsdCents: 0,
-    customsNote: "Same-day delivery across Mombasa, 24–48h nationwide. Free courier delivery on every order."
+    customsNote: "Same-day delivery across Mombasa and within 24 hours to every Kenyan city. Free courier delivery on every order."
   },
   {
     code: "UG",
@@ -93,9 +103,9 @@ export const COUNTRIES: Country[] = [
       payment("mtn-ug", "MTN Mobile Money", "Our team will confirm the registered MTN merchant details on WhatsApp."),
       payment("airtel-ug", "Airtel Money", "Our team will confirm the registered Airtel merchant details on WhatsApp.")
     ],
-    deliveryEta: "1–2 business days to Kampala via DHL Express",
+    deliveryEta: "Within 24 hours to Kampala and across Uganda via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Cross-border delivery via DHL Express, coordinated from Mombasa; any destination clearance is confirmed before payment."
+    customsNote: "Cross-border delivery via DHL Express, coordinated from Mombasa and delivered within 24 hours; any destination clearance is confirmed before payment."
   },
   {
     code: "RW",
@@ -108,9 +118,9 @@ export const COUNTRIES: Country[] = [
       payment("mtn-rw", "MTN Mobile Money", "Our team will confirm the registered MTN merchant details on WhatsApp."),
       payment("airtel-rw", "Airtel Money", "Our team will confirm the registered Airtel merchant details on WhatsApp.")
     ],
-    deliveryEta: "2–3 business days to Kigali via DHL Express",
+    deliveryEta: "Within 24 hours to Kigali and across Rwanda via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Delivery and any applicable destination charges are confirmed before payment."
+    customsNote: "Delivery within 24 hours; any applicable destination charges are confirmed before payment."
   },
   {
     code: "ZM",
@@ -123,9 +133,9 @@ export const COUNTRIES: Country[] = [
       payment("mtn-zm", "MTN Mobile Money", "Our team will confirm the registered MTN collection details on WhatsApp."),
       payment("airtel-zm", "Airtel Money", "Our team will confirm the registered Airtel collection details on WhatsApp.")
     ],
-    deliveryEta: "2–4 business days to Lusaka via DHL Express",
+    deliveryEta: "Within 24 hours to Lusaka and across Zambia via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Shipping and destination clearance are confirmed before payment."
+    customsNote: "Delivery within 24 hours. Shipping and destination clearance are confirmed before payment."
   },
   {
     code: "ZW",
@@ -138,9 +148,9 @@ export const COUNTRIES: Country[] = [
       payment("mukuru", "Mukuru", "Receive verified Mukuru recipient instructions directly from our team."),
       payment("western-union-zw", "Western Union", "Receive verified Western Union recipient instructions directly from our team.")
     ],
-    deliveryEta: "3–4 business days to Harare via DHL Express",
+    deliveryEta: "Within 24 hours to Harare and across Zimbabwe via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "USD is used at checkout. ZiG is shown as an indicative reference only."
+    customsNote: "USD is used at checkout. ZiG is shown as an indicative reference only. Delivery within 24 hours."
   },
   {
     code: "MW",
@@ -152,9 +162,9 @@ export const COUNTRIES: Country[] = [
     paymentMethods: [
       payment("western-union-mw", "Western Union", "Receive verified Western Union recipient instructions directly from our team.")
     ],
-    deliveryEta: "3–5 business days to Lilongwe via DHL Express",
+    deliveryEta: "Within 24 hours to Lilongwe and across Malawi via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Shipping and destination clearance are confirmed before payment."
+    customsNote: "Delivery within 24 hours. Shipping and destination clearance are confirmed before payment."
   },
   {
     code: "TZ",
@@ -167,9 +177,9 @@ export const COUNTRIES: Country[] = [
       payment("tigo", "Tigo Pesa", "Our team will confirm the registered Tigo Pesa details on WhatsApp."),
       payment("vodacom", "Vodacom M-Pesa", "Our team will confirm the registered Vodacom M-Pesa details on WhatsApp.")
     ],
-    deliveryEta: "1–2 business days to Dar es Salaam via DHL Express",
+    deliveryEta: "Within 24 hours to Dar es Salaam and across Tanzania via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Delivery and any applicable destination charges are confirmed before payment."
+    customsNote: "Delivery within 24 hours; any applicable destination charges are confirmed before payment."
   },
   {
     code: "US",
@@ -184,7 +194,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "2–5 business days worldwide via DHL Express / FedEx",
     shippingUsdCents: 0,
-    customsNote: "International delivery, insurance, and clearance are quoted before payment."
+    customsNote: "Rest-of-world delivery, insurance, and clearance are quoted before payment. Our seven regional markets are delivered within 24 hours."
   }
 ];
 

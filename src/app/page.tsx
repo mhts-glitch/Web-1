@@ -9,6 +9,7 @@ import { ScrollSequence } from "@/components/motion/scroll-sequence";
 import { Button } from "@/components/ui/button";
 import { SectionHeading, StatBlock } from "@/components/ui/section";
 import { CATALOG, getFeaturedProducts, REVIEWS } from "@/lib/data/catalog";
+import { averageRating } from "@/lib/data/reviews";
 import { ReviewSlider } from "@/components/reviews/review-slider";
 import { COMPANY } from "@/lib/constants";
 
@@ -30,9 +31,9 @@ const FRAMES = [
   {
     eyebrow: "Delivery",
     title: "From Mombasa to your city.",
-    copy: "Same-day delivery in Mombasa, 1–2 days across Kenya, and coordinated cross-border delivery to seven regional markets.",
-    stat: "7+1",
-    statLabel: "Markets served"
+    copy: "Same-day delivery in Mombasa and delivery within 24 hours to all seven regional markets. Rest-of-world orders travel by DHL Express or FedEx.",
+    stat: "24h",
+    statLabel: "Regional delivery window"
   }
 ];
 
@@ -215,8 +216,8 @@ export default function HomePage() {
       <section className="container-luxury py-20 sm:py-28">
         <div className="grid gap-10 md:grid-cols-4">
           <StatBlock value="7+1" label="Markets" hint="Seven regional markets plus worldwide USD delivery." />
-          <StatBlock value="4.9/5" label="Client rating" hint="Verified buyers across the region." />
-          <StatBlock value="24h" label="Response time" hint="Specialist reply on WhatsApp, Mon–Sat." />
+          <StatBlock value={`${averageRating().toFixed(1)}/5`} label="Client rating" hint={`${REVIEWS.length} verified reviews across eight markets.`} />
+          <StatBlock value="24h" label="Delivery" hint="Within 24 hours to all seven regional markets." />
           <StatBlock value="18-pt" label="Inspection" hint="Battery, display, housing, cameras, biometrics." />
         </div>
 

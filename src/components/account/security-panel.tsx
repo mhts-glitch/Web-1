@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { authCallbackUrl } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
@@ -39,7 +40,7 @@ export function SecurityPanel({ email }: { email: string }) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/account/security`
+      redirectTo: authCallbackUrl(window.location.origin, "/account/security")
     });
     if (error) toast.error(error.message);
     else toast.success("Reset link sent to your email.");

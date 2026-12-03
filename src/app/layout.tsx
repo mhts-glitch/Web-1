@@ -12,9 +12,10 @@ import { ChatWidget } from "@/components/chat/chat-widget";
 import { AnalyticsListener } from "@/components/analytics/analytics-listener";
 import { Toaster } from "sonner";
 import { COMPANY } from "@/lib/constants";
+import { siteOrigin } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteOrigin()),
   title: {
     default: "MAHANDI TECH SUPPLIERS — iPhone & Samsung, Mombasa",
     template: "%s · MAHANDI TECH SUPPLIERS"

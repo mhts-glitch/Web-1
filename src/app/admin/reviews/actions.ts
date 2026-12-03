@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { approveReview, getReviewsByReference, setReviewStatus } from "@/lib/repository/engagement";
 import { COMPANY } from "@/lib/constants";
+import { siteOrigin } from "@/lib/utils";
 
 const decisionSchema = z.object({
   id: z.string().min(1),
@@ -39,7 +40,7 @@ export async function reviewNoticeText(reference: string, decision: "published" 
   await requireAdmin();
   const rows = await getReviewsByReference(reference);
   const title = rows[0]?.title ?? "your review";
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://mahanditech.com";
+  const site = siteOrigin();
 
   return decision === "published"
     ? `Hello! This is ${COMPANY.name}. Your review "${title}" is now published on our site — thank you for the trust. You can read it any time at ${site}/reviews`

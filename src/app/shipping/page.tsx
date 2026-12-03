@@ -16,7 +16,7 @@ export default function ShippingPage() {
       <PageHero
         eyebrow="Shipping"
         title="From Mombasa, to your door."
-        description="Same-day delivery in Mombasa, DHL Express and FedEx courier internationally, and landed cost quoted before you pay."
+        description="Delivery within 24 hours to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi, DHL Express or FedEx worldwide, and landed cost quoted before you pay."
       />
       <OfferStrip />
       <section className="container-luxury py-10">
