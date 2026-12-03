@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { COMPANY } from "@/lib/constants";
+import { COMPANY, LOGISTICS } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "Terms of service" };
 
@@ -39,7 +39,7 @@ export default function TermsPage() {
             },
             {
               title: "Delivery and risk",
-              body: "Delivery estimates are indicative and may be affected by customs, carrier delays, or events outside our control. Risk passes on confirmed handover with a recorded delivery confirmation."
+              body: `Confirmed orders to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi are delivered ${LOGISTICS.regionalWindowLabel} of confirmation, and same-day in Mombasa for orders confirmed before ${LOGISTICS.dispatchCutoff}. Rest-of-world orders travel by DHL Express or FedEx Courier Services and typically arrive in ${LOGISTICS.restOfWorldEta}. If an event outside our control prevents delivery inside the stated window, our team tells you the revised time in writing before you pay. Risk passes on confirmed handover with a recorded delivery confirmation.`
             },
             {
               title: "Trademarks",

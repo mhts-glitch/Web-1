@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Calculator, Gift, Info, Truck } from "lucide-react";
-import { COUNTRIES, LOGISTICS, courierFor } from "@/lib/constants";
+import { COUNTRIES, DELIVERY_PROMISE, LOGISTICS, courierFor } from "@/lib/constants";
 import { useRegion } from "@/store/region";
 import { formatMoney } from "@/lib/currency";
 import { Label } from "@/components/ui/input";
@@ -113,7 +113,12 @@ export function ShippingEstimator() {
         <p className="mt-3 display text-[clamp(1.5rem,2.6vw,2rem)]">{country.deliveryEta}</p>
         <p className="mt-2 flex items-start gap-2 text-[12px] leading-relaxed text-ivory/50">
           <Truck className="mt-0.5 size-3.5 shrink-0 text-champagne" />
-          Carried by {courierFor(country.code)} · dispatch before {LOGISTICS.dispatchCutoff} for same-day in Mombasa.
+          Carried by {courierFor(country.code)} ·{" "}
+          {country.code === "KE"
+            ? `dispatch before ${LOGISTICS.dispatchCutoff} for same-day in Mombasa.`
+            : country.code === "US"
+              ? `rest-of-world delivery, typically ${LOGISTICS.restOfWorldEta}.`
+              : `dispatched from Mombasa and delivered ${LOGISTICS.regionalWindowLabel}.`}
         </p>
         <p className="mt-2 flex items-start gap-2 text-[12px] leading-relaxed text-ivory/50">
           <Gift className="mt-0.5 size-3.5 shrink-0 text-champagne" />
@@ -124,7 +129,7 @@ export function ShippingEstimator() {
           amount before any transfer.
         </p>
         <div className="mt-5 space-y-2 border-t border-white/8 pt-4 text-[11.5px] text-ivory/40">
-          <p>· Same-day delivery in Mombasa for confirmed orders before {LOGISTICS.dispatchCutoff}.</p>
+          <p>· {DELIVERY_PROMISE}</p>
           <p>· {LOGISTICS.trackingNote}</p>
           <p>· Every shipment includes a handover record matched to your MTS reference.</p>
           <p>· Mombasa pickup available during shop hours.</p>

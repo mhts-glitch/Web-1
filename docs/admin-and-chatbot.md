@@ -4,6 +4,9 @@ Two things have to be true before either works: the site must be deployed with S
 credentials, and your account must be marked `admin`. Nothing in this guide requires code
 changes.
 
+For email confirmation, password-reset links and "Continue with Google", see
+[Email confirmation, Google sign-in & sign-up](google-auth-setup.md).
+
 ---
 
 ## 1. Admin access
@@ -26,6 +29,9 @@ You can confirm on **your own** admin page later, but before first login check t
 2. Sign up with the email you want to use as the owner account (e.g.
    `Mahanditechsuppliers@gmail.com`) and a strong password.
 3. Supabase sends a confirmation email. Click the link; you land back on the site signed in.
+   If the link opens `localhost:3000`, a Vercel login page, or fails on another device, follow
+   [Email confirmation, Google sign-in & sign-up](google-auth-setup.md) — it is a one-time
+   dashboard setup.
 4. If the email never arrives, open Supabase → **Authentication → Users**, find your row and
    use **Confirm email** manually. (Free-tier SMTP is rate-limited to a few messages per hour.)
 
@@ -81,6 +87,8 @@ deployment: it lists, for each requirement, which environment variable supplied 
 | Redirected to `/login` immediately | Not signed in, or auth env vars missing | Sign in; check Supabase env vars for Production |
 | `/account?error=forbidden` | Signed in as a customer | Run the `update profiles` statement above, then re-login |
 | "Invalid login credentials" | Wrong password, or account never confirmed | Reset password; confirm the user in Supabase |
+| Confirmation or reset email opens `localhost:3000` | Supabase Site URL / Redirect URLs not set | [google-auth-setup.md](google-auth-setup.md), Part 1 |
+| "Continue with Google" fails | Google provider not configured | [google-auth-setup.md](google-auth-setup.md), Part 3 |
 | Console header says "Local mode" | Service role key missing | Add `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`, redeploy |
 
 ---

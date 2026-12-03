@@ -16,7 +16,7 @@ export function purchaseTypeLabel(type: PurchaseType) {
 }
 
 const GIFTS_LINE = `🎁 Included free: ${LOGISTICS.gifts.join(" + ")}`;
-const DELIVERY_LINE = `🚚 Delivery: free express courier (${LOGISTICS.couriers.join(" / ")}) · same-day in Mombasa, 24–48h nationwide`;
+const DELIVERY_LINE = `🚚 Delivery: free express courier (${LOGISTICS.couriers.join(" / ")}) · same-day in Mombasa, ${LOGISTICS.regionalWindowLabel} to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe & Malawi`;
 
 export function buildOrderMessage(input: {
   reference: string;
@@ -140,7 +140,7 @@ export const CUSTOM_MESSAGE = {
     "I would like to confirm delivery to my location.",
     DELIVERY_LINE,
     GIFTS_LINE,
-    "Please confirm same-day or courier timing for my address."
+    "Please confirm the delivery time for my address."
   ].join("\n"),
   support: [
     `Hello MAHANDI TECH SUPPLIERS! 👋`,

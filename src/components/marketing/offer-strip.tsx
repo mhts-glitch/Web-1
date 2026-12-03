@@ -11,8 +11,8 @@ export function OfferStrip({ className, compact = false }: { className?: string;
   const items = [
     {
       icon: Truck,
-      title: "Same-day delivery in Mombasa",
-      detail: `Order before ${LOGISTICS.dispatchCutoff} · nationwide in 24–48h`
+      title: "Delivered within 24 hours",
+      detail: `Same-day in Mombasa · all seven regional markets ${LOGISTICS.regionalWindowLabel}`
     },
     {
       icon: ShieldCheck,

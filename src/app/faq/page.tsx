@@ -48,8 +48,12 @@ const GROUPS = [
         a: "Catalog prices are set in USD. The site converts them at the latest available market rate for your country. The exact local total is confirmed in writing at checkout and never changes after you pay."
       },
       {
-        q: "Do you deliver outside Kenya?",
-        a: "Yes — Uganda, Rwanda, Tanzania, Zambia, Zimbabwe, Malawi, and worldwide. Cross-border delivery is coordinated from Mombasa with destination clearance confirmed before payment."
+        q: "How fast is delivery?",
+        a: "Within 24 hours to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi — same-day in Mombasa for orders confirmed before 15:00 EAT. Every parcel carries a DHL or FedEx tracking number."
+      },
+      {
+        q: "Do you deliver outside those countries?",
+        a: "Yes — worldwide, by DHL Express or FedEx. Rest-of-world delivery, insurance and clearance are quoted before you pay and typically arrive in 2–5 business days. Our seven regional markets are never subject to that longer window."
       }
     ]
   },

@@ -131,11 +131,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   will guide the resolution — including replacement where applicable.
                 </AccordionItem>
                 <AccordionItem value="delivery" trigger="Delivery across East & Southern Africa">
-                  Same-day delivery across Mombasa for confirmed orders before {LOGISTICS.dispatchCutoff}, and 24–48 hours
-                  nationwide. Regional orders travel by {LOGISTICS.courierLabel} — typically 1–2 business days to Kampala, Dar es
-                  Salaam or Kigali and 2–4 to Lusaka, Harare or Lilongwe. Every shipment carries a courier tracking number,
-                  {` `}matched to your MTS reference. Delivery is free on every order while the current offer runs, and each device
-                  ships with a tempered glass screen protector and a protective back cover at no charge.
+                  Same-day delivery across Mombasa for confirmed orders before {LOGISTICS.dispatchCutoff}, and{" "}
+                  {LOGISTICS.regionalWindowLabel} to every city in Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi.
+                  Regional orders travel by {LOGISTICS.courierLabel}. Rest-of-world orders are quoted individually and typically
+                  arrive in {LOGISTICS.restOfWorldEta}. Every shipment carries a courier tracking number,{` `}matched to your MTS
+                  reference. Delivery is free on every order while the current offer runs, and each device ships with a tempered
+                  glass screen protector and a protective back cover at no charge.
                 </AccordionItem>
                 <AccordionItem value="payment" trigger="How payment works">
                   <p>

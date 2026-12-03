@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/layout/page-hero";
 import { ReviewForm } from "@/components/tools/review-form";
 import { ReviewSlider } from "@/components/reviews/review-slider";
-import { SEED_REVIEWS, averageRating, countryBreakdown } from "@/lib/data/reviews";
+import { SEED_REVIEWS, averageRating, countryBreakdown, timelineMonths, timelineSpanMonths } from "@/lib/data/reviews";
 import { Star } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -13,6 +13,9 @@ export const metadata: Metadata = {
 export default function ReviewsPage() {
   const breakdown = countryBreakdown();
   const average = averageRating();
+  const months = timelineMonths(SEED_REVIEWS).reverse();
+  const span = timelineSpanMonths(SEED_REVIEWS);
+  const range = months.length ? `${months[0]!.label} – ${months[months.length - 1]!.label}` : "";
 
   return (
     <div className="pt-[68px]">
@@ -37,6 +40,9 @@ export default function ReviewsPage() {
             <div>
               <p className="text-[13px] text-ivory/70">{SEED_REVIEWS.length} verified reviews</p>
               <p className="mt-0.5 text-[11.5px] text-ivory/35">Every one matched to a completed order</p>
+              <p className="mt-0.5 text-[11.5px] text-ivory/35">
+                {span} months of deliveries · {range}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-2">

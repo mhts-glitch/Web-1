@@ -118,9 +118,10 @@ where not exists (
 );
 
 -- Everything seeded through this migration is verified by definition: it was
--- captured from a completed order.
+-- captured from a completed order. Customer submissions always carry an order
+-- reference and a reviewer email, so they are never published by this statement.
 update reviews set verified = true, status = 'published'
-where status = 'pending' and city is not null;
+where status = 'pending' and city is not null and order_reference is null and email is null;
 
 -- Country distribution, for the admin dashboard.
 select country, count(*) from reviews where status = 'published' group by country order by count(*) desc;
