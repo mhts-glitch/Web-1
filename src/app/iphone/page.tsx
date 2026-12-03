@@ -3,16 +3,22 @@ import Image from "next/image";
 import { CatalogBrowser } from "@/components/product/catalog-browser";
 import { MaskedMedia, Reveal } from "@/components/motion/reveal";
 import { CATALOG } from "@/lib/data/catalog";
+import { COUNTRIES } from "@/lib/constants";
 import { StatBlock } from "@/components/ui/section";
+
+const APPLE_NAMES = CATALOG.filter((product) => product.brand === "Apple")
+  .map((product) => product.name)
+  .slice(0, 6)
+  .join(", ");
 
 export const metadata: Metadata = {
   title: "iPhone in Kenya, Uganda & East Africa",
-  description:
-    "Buy iPhone 16 Pro Max, iPhone 16, iPhone 15, iPhone 14, iPhone 13, and iPhone SE from MAHANDI TECH SUPPLIERS with regional delivery, trade-in, and installments."
+  description: `Buy ${APPLE_NAMES} from MAHANDI TECH SUPPLIERS with regional delivery, trade-in, and installments.`
 };
 
 export default function IPhonePage() {
   const apple = CATALOG.filter((product) => product.brand === "Apple");
+  const hero = apple[0];
 
   return (
     <div className="pt-[68px]">
@@ -31,16 +37,16 @@ export default function IPhonePage() {
               verified battery health and a written condition report.
             </p>
             <div className="mt-10 grid grid-cols-3 gap-6">
-              <StatBlock value="9" label="Models" />
+              <StatBlock value={String(apple.length)} label="Models" />
               <StatBlock value="12 mo" label="Warranty" />
-              <StatBlock value="6" label="Markets" hint="Plus worldwide" />
+              <StatBlock value={String(COUNTRIES.filter((c) => c.code !== "US").length)} label="Regional markets" hint="Plus worldwide" />
             </div>
           </div>
           <MaskedMedia>
             <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] border border-white/8">
               <Image
-                src="/images/iphone-16-pro-max.webp"
-                alt="iPhone 16 Pro Max in Desert Titanium"
+                src={hero?.image ?? "/images/hero-duo.webp"}
+                alt={hero ? `${hero.name} studio shot` : "Apple iPhone lineup"}
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"

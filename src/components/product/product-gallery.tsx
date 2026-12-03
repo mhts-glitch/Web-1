@@ -4,8 +4,16 @@ import Image from "next/image";
 import { useRef } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import type { CatalogProduct } from "@/lib/types";
+import { getColorImage } from "@/lib/data/catalog";
 
-export function ProductGallery({ product }: { product: CatalogProduct }) {
+export function ProductGallery({
+  product,
+  color
+}: {
+  product: CatalogProduct;
+  /** Selected finish name. When set, the main studio shot switches to that finish. */
+  color?: string;
+}) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const pointerX = useMotionValue(0);
@@ -15,6 +23,8 @@ export function ProductGallery({ product }: { product: CatalogProduct }) {
   const rotateY = useTransform(x, [-1, 1], [-4, 4]);
   const rotateX = useTransform(y, [-1, 1], [3, -3]);
   const images = product.gallery.length > 0 ? product.gallery : [product.image];
+  const selected = color ?? product.colors[0]?.name ?? "";
+  const mainImage = getColorImage(product, selected) ?? images[0] ?? product.image;
 
   return (
     <div className="lg:sticky lg:top-24">
@@ -36,8 +46,8 @@ export function ProductGallery({ product }: { product: CatalogProduct }) {
         <div className="pointer-events-none absolute -left-16 top-10 size-64 rounded-full bg-champagne/10 blur-[90px]" />
         <motion.div style={reduce ? undefined : { rotateX, rotateY }} className="absolute inset-0">
           <Image
-            src={images[0] ?? product.image}
-            alt={`${product.name} in ${product.variants[0]?.color ?? "selected finish"}`}
+            src={mainImage}
+            alt={`${product.name} in ${selected ?? "selected finish"}`}
             fill
             priority
             sizes="(max-width: 1024px) 100vw, 50vw"
@@ -55,7 +65,7 @@ export function ProductGallery({ product }: { product: CatalogProduct }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <div className="rounded-xl border border-white/8 bg-white/[0.02] px-4 py-3">
           <p className="text-[10px] uppercase tracking-[0.18em] text-ivory/30">Finish</p>
-          <p className="mt-1 text-[12px] text-ivory/70">{product.variants[0]?.color ?? "Selected finish"}</p>
+          <p className="mt-1 text-[12px] text-ivory/70">{selected ?? "Selected finish"}</p>
         </div>
         <div className="rounded-xl border border-white/8 bg-white/[0.02] px-4 py-3">
           <p className="text-[10px] uppercase tracking-[0.18em] text-ivory/30">Spec highlights</p>

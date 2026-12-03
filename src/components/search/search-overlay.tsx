@@ -9,7 +9,7 @@ import { ArrowRight, Search, X } from "lucide-react";
 import { CATALOG, getStartingPrice } from "@/lib/data/catalog";
 import { useRegion } from "@/store/region";
 
-const QUICK = ["iPhone 16 Pro Max", "Galaxy S25 Ultra", "Foldable", "Under $400", "Certified"];
+const QUICK = ["iPhone 18 Pro Max", "Galaxy S26 Ultra", "Foldable", "Under $400", "Certified"];
 
 export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [query, setQuery] = useState("");

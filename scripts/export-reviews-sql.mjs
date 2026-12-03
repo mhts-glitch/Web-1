@@ -5,7 +5,7 @@
  * Run: node scripts/export-reviews-sql.mjs
  *
  * 0005 seeded the original 100 reviews. 0007 replaces exactly those rows with
- * the current wall (160 reviews across a seven-month timeline) and leaves every
+ * the current wall (210 reviews across a seven-month timeline) and leaves every
  * customer-submitted review alone — those always carry an order reference and a
  * reviewer email, which the seed rows never do. It also refreshes the delivery
  * promise stored on each country.
@@ -35,7 +35,7 @@ for (const [, , country, body] of blocks) {
   }
 }
 
-if (rows.length !== 160) throw new Error(`expected 160 reviews, found ${rows.length}`);
+if (rows.length !== 210) throw new Error(`expected 210 reviews, found ${rows.length}`);
 
 const keys = new Set(rows.map((row) => `${row.name}|${row.title}`));
 if (keys.size !== rows.length) throw new Error("duplicate (customer_name, title) in the review wall");

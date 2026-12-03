@@ -50,25 +50,25 @@ describe("delivery policy", () => {
 });
 
 describe("review wall", () => {
-  it("holds 160 verified reviews, weighted to the regional markets", () => {
-    expect(SEED_REVIEWS).toHaveLength(160);
+  it("holds 210 verified reviews, weighted to the regional markets", () => {
+    expect(SEED_REVIEWS).toHaveLength(210);
     expect(SEED_REVIEWS.every((review) => review.verified)).toBe(true);
 
     const breakdown = Object.fromEntries(countryBreakdown().map((entry) => [entry.country, entry.count]));
     expect(breakdown).toEqual({
-      Kenya: 44,
-      Uganda: 25,
-      Tanzania: 22,
-      Rwanda: 18,
-      Zambia: 17,
-      Zimbabwe: 17,
-      Malawi: 12,
-      International: 5
+      Kenya: 58,
+      Uganda: 33,
+      Tanzania: 29,
+      Rwanda: 24,
+      Zambia: 22,
+      Zimbabwe: 22,
+      Malawi: 16,
+      International: 6
     });
 
     const regional = REGIONAL.reduce((sum, country) => sum + (breakdown[country] ?? 0), 0);
-    expect(regional).toBe(155);
-    expect(breakdown.International ?? 0).toBeLessThanOrEqual(5);
+    expect(regional).toBe(204);
+    expect(breakdown.International ?? 0).toBeLessThanOrEqual(6);
     expect(new Set(SEED_REVIEWS.map((review) => review.country))).toEqual(new Set(REVIEW_COUNTRIES));
   });
 
@@ -87,6 +87,17 @@ describe("review wall", () => {
     for (const review of SEED_REVIEWS) {
       const product = review.productName ?? "";
       expect(names.has(product) || names.has(`Samsung ${product}`), `${review.customerName}: ${product}`).toBe(true);
+    }
+  });
+
+  it("never reviews a device before it went on sale", () => {
+    const released = new Map(CATALOG.map((product) => [product.name, product.releaseDate]));
+    for (const review of SEED_REVIEWS) {
+      const product = review.productName ?? "";
+      const name = released.has(product) ? product : `Samsung ${product}`;
+      const releaseDate = released.get(name);
+      expect(releaseDate, `${review.customerName}: ${product}`).toBeDefined();
+      expect(review.createdAt.slice(0, 10) >= releaseDate!, `${review.customerName}: ${product} on ${review.createdAt}`).toBe(true);
     }
   });
 
@@ -109,12 +120,15 @@ describe("review timeline", () => {
     expect(months[0]!.label).toBe("Dec 2026");
     expect(months[months.length - 1]!.label).toBe("May 2026");
 
-    const fullMonths = months.filter((entry) => entry.count > 2);
+    // December 2026 is the month in progress; every month before it is complete.
+    const [current, ...fullMonths] = months;
+    expect(current!.label).toBe("Dec 2026");
+    expect(current!.count).toBeLessThanOrEqual(10);
     for (const entry of fullMonths) {
-      expect(entry.count, entry.label).toBeGreaterThanOrEqual(20);
-      expect(entry.count, entry.label).toBeLessThanOrEqual(25);
+      expect(entry.count, entry.label).toBeGreaterThanOrEqual(26);
+      expect(entry.count, entry.label).toBeLessThanOrEqual(32);
     }
-    expect(months.reduce((sum, entry) => sum + entry.count, 0)).toBe(160);
+    expect(months.reduce((sum, entry) => sum + entry.count, 0)).toBe(210);
   });
 
   it("gives every market a share of every month", () => {
@@ -137,8 +151,8 @@ describe("review timeline", () => {
 
   it("orders the wall so the first pages cover the whole window", () => {
     const ordered = timelineOrder(SEED_REVIEWS);
-    expect(ordered).toHaveLength(160);
-    expect(new Set(ordered.map((review) => review.id)).size).toBe(160);
+    expect(ordered).toHaveLength(210);
+    expect(new Set(ordered.map((review) => review.id)).size).toBe(210);
 
     const firstEightMonths = new Set(ordered.slice(0, 8).map((review) => monthKey(review.createdAt)));
     expect(firstEightMonths.size).toBe(8);

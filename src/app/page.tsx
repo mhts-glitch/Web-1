@@ -11,7 +11,7 @@ import { SectionHeading, StatBlock } from "@/components/ui/section";
 import { CATALOG, getFeaturedProducts, REVIEWS } from "@/lib/data/catalog";
 import { averageRating } from "@/lib/data/reviews";
 import { ReviewSlider } from "@/components/reviews/review-slider";
-import { COMPANY } from "@/lib/constants";
+import { COMPANY, COUNTRIES } from "@/lib/constants";
 
 const FRAMES = [
   {
@@ -47,6 +47,7 @@ const TRUST = [
 export default function HomePage() {
   const featured = getFeaturedProducts(8);
   const hero1 = featured[0];
+  const regionalMarkets = COUNTRIES.filter((country) => country.code !== "US").length;
   const samsungLine = CATALOG.filter((product) => product.brand === "Samsung").slice(0, 3);
   const appleLine = CATALOG.filter((product) => product.brand === "Apple").slice(0, 3);
 
@@ -215,7 +216,11 @@ export default function HomePage() {
       {/* Stats + reviews */}
       <section className="container-luxury py-20 sm:py-28">
         <div className="grid gap-10 md:grid-cols-4">
-          <StatBlock value="7+1" label="Markets" hint="Seven regional markets plus worldwide USD delivery." />
+          <StatBlock
+            value={`${regionalMarkets} + 1`}
+            label="Markets"
+            hint={`${regionalMarkets} regional markets plus worldwide USD delivery.`}
+          />
           <StatBlock value={`${averageRating().toFixed(1)}/5`} label="Client rating" hint={`${REVIEWS.length} verified reviews across eight markets.`} />
           <StatBlock value="24h" label="Delivery" hint="Within 24 hours to all seven regional markets." />
           <StatBlock value="18-pt" label="Inspection" hint="Battery, display, housing, cameras, biometrics." />
@@ -238,7 +243,7 @@ export default function HomePage() {
       {/* CTA */}
       <section className="container-luxury pb-24">
         <div className="relative overflow-hidden rounded-[32px] border border-white/10">
-          <Image src="/images/iphone-16-pro.webp" alt="" fill sizes="100vw" className="object-cover opacity-35" />
+          <Image src={hero1?.image ?? "/images/hero-duo.webp"} alt="" fill sizes="100vw" className="object-cover opacity-35" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/80 to-ink/40" />
           <div className="relative px-6 py-16 text-center sm:px-16 sm:py-24">
             <p className="eyebrow">Personal service</p>
