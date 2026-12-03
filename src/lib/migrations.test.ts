@@ -1,10 +1,40 @@
 // @vitest-environment node
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
-import { applyMigrations, listMigrationFiles } from "./migrations";
+
+const MIGRATIONS_DIR = join(process.cwd(), "supabase", "migrations");
+
+type MigrationResult = { file: string; status: "applied" | "failed"; error?: string };
+
+/**
+ * One transaction per file, in order: a file that fails rolls back completely
+ * and stops the run, because later files depend on earlier ones.
+ */
+async function applyMigrations(db: PGlite, dir = MIGRATIONS_DIR, only?: string[]): Promise<MigrationResult[]> {
+  const files = readdirSync(dir)
+    .filter((file) => file.endsWith(".sql"))
+    .filter((file) => !only?.length || only.some((prefix) => file.startsWith(prefix)))
+    .sort();
+
+  const results: MigrationResult[] = [];
+  for (const file of files) {
+    const sql = readFileSync(join(dir, file), "utf8");
+    try {
+      await db.exec("begin");
+      await db.exec(sql);
+      await db.exec("commit");
+      results.push({ file, status: "applied" });
+    } catch (error) {
+      await db.exec("rollback").catch(() => undefined);
+      results.push({ file, status: "failed", error: error instanceof Error ? error.message : String(error) });
+      break;
+    }
+  }
+  return results;
+}
 
 async function createDatabase() {
   const db = new PGlite();
@@ -18,7 +48,7 @@ async function createDatabase() {
     );
     create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
   `);
-  return { db, client: { query: (sql: string) => db.exec(sql) } };
+  return db;
 }
 
 async function counts(db: PGlite) {
@@ -33,38 +63,38 @@ async function counts(db: PGlite) {
   return result.rows[0];
 }
 
-describe("applyMigrations", () => {
-  it("applies every migration and leaves the database safe to re-run", async () => {
-    const { db, client } = await createDatabase();
-    const files = listMigrationFiles();
+describe("migrations", () => {
+  it("are safe to apply twice", async () => {
+    // The production database was repaired by applying the whole set to a
+    // project that already had part of it. A second pass must change nothing.
+    const db = await createDatabase();
+    const files = readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith(".sql")).sort();
 
-    const first = await applyMigrations(client);
+    const first = await applyMigrations(db);
     expect(first.map((entry) => entry.file)).toEqual(files);
     expect(first.every((entry) => entry.status === "applied")).toBe(true);
     const afterFirst = await counts(db);
     expect(afterFirst).toEqual({ countries: 8, currencies: 8, media: 16, reviews: 210, policies: 48 });
 
-    // A second pass must change nothing — this is what makes a repair run safe
-    // on a database that already has part of the schema.
-    const second = await applyMigrations(client);
+    const second = await applyMigrations(db);
     expect(second.every((entry) => entry.status === "applied")).toBe(true);
     expect(await counts(db)).toEqual(afterFirst);
   }, 60_000);
 
-  it("can apply a subset by file prefix", async () => {
-    const { client } = await createDatabase();
-    const results = await applyMigrations(client, { only: ["0001", "0002"] });
+  it("can be applied as a subset by file prefix", async () => {
+    const db = await createDatabase();
+    const results = await applyMigrations(db, MIGRATIONS_DIR, ["0001", "0002"]);
     expect(results.map((entry) => entry.file)).toEqual(["0001_init.sql", "0002_seed_reference.sql"]);
   }, 30_000);
 
-  it("rolls back a failed file and stops before the files that depend on it", async () => {
+  it("roll back a failed file and stop before the files that depend on it", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mahandi-migrations-"));
     writeFileSync(join(dir, "0001_ok.sql"), "create table if not exists widgets (id int);\n");
     writeFileSync(join(dir, "0002_bad.sql"), "create table widgets (id int);\n");
     writeFileSync(join(dir, "0003_never.sql"), "create table if not exists gadgets (id int);\n");
 
-    const { db, client } = await createDatabase();
-    const results = await applyMigrations(client, { dir });
+    const db = await createDatabase();
+    const results = await applyMigrations(db, dir);
 
     expect(results.map((entry) => [entry.file, entry.status])).toEqual([
       ["0001_ok.sql", "applied"],
