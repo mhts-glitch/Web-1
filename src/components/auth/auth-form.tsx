@@ -130,8 +130,11 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
         // instead of an error when the address is already registered. Saying
         // "check your email" there sends people round in circles.
         if (data.user && data.user.identities && data.user.identities.length === 0) {
-          toast.info("That email already has an account. Sign in or reset your password.");
-          router.push(`/login?next=${encodeURIComponent(next)}&error=exists&error_description=${encodeURIComponent("That email already has an account. Sign in, or use Forgot password.")}`);
+          // Often the account was made with "Continue with Google": the same
+          // email is one account, so point people at Google or a new password.
+          const hint = "That email already has an account. Use Continue with Google if you signed up with Google, or Forgot password to set a password.";
+          toast.info(hint);
+          router.push(`/login?next=${encodeURIComponent(next)}&error=exists&error_description=${encodeURIComponent(hint)}`);
           return;
         }
 
@@ -153,7 +156,14 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
       router.push(next);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Authentication failed");
+      const message = error instanceof Error ? error.message : "Authentication failed";
+      // A Google-only account has no password yet, so a password sign-in fails
+      // with the same "invalid credentials" error as a typo.
+      toast.error(
+        /invalid login credentials/i.test(message)
+          ? "Wrong email or password. If you signed up with Google, use Continue with Google, or Forgot password to add a password."
+          : message
+      );
     } finally {
       setBusy(false);
     }
