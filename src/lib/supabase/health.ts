@@ -61,9 +61,22 @@ export async function checkTables(): Promise<TableCheck[]> {
 
   return Promise.all(
     REQUIRED_TABLES.map(async (table) => {
-      const { count, error } = await admin.from(table).select("*", { count: "exact", head: true });
+      // A real GET, not a HEAD: PostgREST answers a HEAD request for a table it
+      // cannot see with 404 and no body, which the client reports as "no error,
+      // no count" — a missing table would look healthy. Only a count proves the
+      // table is visible to the API.
+      const { count, error } = await admin.from(table).select("*", { count: "exact" }).limit(1);
       if (error) return { table, ok: false, rows: null, code: error.code ?? null, message: error.message };
-      return { table, ok: true, rows: count ?? 0, code: null, message: null };
+      if (count === null) {
+        return {
+          table,
+          ok: false,
+          rows: null,
+          code: "not_visible",
+          message: "The API answered without a row count: the table is not in its schema cache"
+        };
+      }
+      return { table, ok: true, rows: count, code: null, message: null };
     })
   );
 }

@@ -173,9 +173,11 @@ https://<your-domain>/api/health/db?key=<CRON_SECRET>
 ```
 
 It lists every table the app needs, whether it exists, how many rows it holds, which key the server resolved (name and
-shape only — never the key), and with `&write=1` it runs the real order insert and deletes the row again. The usual
-cause of `db_schema_missing` is a Supabase project that was connected but never had the migrations applied: run them
-from the SQL editor in order, then reload the health URL until `ok` is `true`.
+shape only — never the key), and with `&write=1` it runs the real order insert and deletes the row again. When a
+Postgres connection string is configured it also reports `postgres`: what the database itself holds. A table that is in
+`postgres.tables` but not in `tables` means PostgREST's schema cache is stale — reload it from the Supabase dashboard
+(API settings → Reload schema). The usual cause of `db_schema_missing` is a Supabase project that was connected but
+never had the migrations applied: run them from the SQL editor in order, then reload the health URL until `ok` is `true`.
 
 After applying, promote your own account:
 

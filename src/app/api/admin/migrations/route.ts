@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { Client } from "pg";
 import { authorizeOpsRequest } from "@/lib/ops-auth";
 import { applyMigrations } from "@/lib/migrations";
+import { closePostgresClient, createPostgresClient, getPostgresConnectionString } from "@/lib/postgres";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const connectionString = process.env.POSTGRES_URL_NON_POOLING ?? process.env.POSTGRES_URL ?? process.env.DATABASE_URL;
+  const connectionString = getPostgresConnectionString();
   if (!connectionString) {
     return NextResponse.json(
       { ok: false, error: "No Postgres connection string. Connect the Supabase integration or set POSTGRES_URL_NON_POOLING." },
@@ -37,10 +37,7 @@ export async function GET(request: Request) {
     .map((entry) => entry.trim())
     .filter(Boolean);
 
-  const client = new Client({
-    connectionString,
-    ssl: connectionString.includes("sslmode=disable") ? undefined : { rejectUnauthorized: false }
-  });
+  const client = createPostgresClient(connectionString);
 
   try {
     await client.connect();
@@ -55,6 +52,6 @@ export async function GET(request: Request) {
       { status: 500 }
     );
   } finally {
-    await client.end().catch(() => undefined);
+    await closePostgresClient(client);
   }
 }
