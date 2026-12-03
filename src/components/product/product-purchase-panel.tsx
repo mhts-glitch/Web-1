@@ -8,6 +8,7 @@ import type { CatalogProduct, Condition, ProductVariant, PurchaseType } from "@/
 import { useRegion } from "@/store/region";
 import { useCartStore } from "@/store/cart";
 import { calculateInstallment, formatMoney } from "@/lib/currency";
+import { readOrderResponse, reserveOrderPayload } from "@/lib/orders-response";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,13 @@ export function ProductPurchasePanel({
     city: country.cities[0] ?? ""
   });
 
+  const purchaseOptionLabel =
+    purchaseType === "full"
+      ? "Full payment"
+      : purchaseType === "installment"
+        ? `Installments — ${depositPercent}% deposit, ${months} months`
+        : "Trade-in — I want to apply my current device as credit";
+
   /** Same details the reservation would have carried, so a failed save is never a lost sale. */
   const reserveFallbackUrl = whatsappUrl(
     [
@@ -102,6 +110,7 @@ export function ProductPurchasePanel({
         condition === "brand-new" ? "Brand new" : "Certified pre-owned"
       }`,
       `💰 Listed price: ${price(priceCents)}`,
+      `📦 Payment option: ${purchaseOptionLabel}`,
       `👤 Name: ${reserveForm.fullName.trim()}`,
       `📞 WhatsApp: ${reserveForm.phone.trim()}`,
       `📍 City: ${reserveForm.city.trim()}`,
@@ -130,36 +139,39 @@ export function ProductPurchasePanel({
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: reserveForm.fullName.trim(),
-          phone: reserveForm.phone.trim(),
-          email: "",
-          countryCode: country.code,
-          city: reserveForm.city.trim(),
-          address: "",
-          notes: `Reserve — ${product.name}`,
-          paymentMethod: country.paymentMethods[0]?.name ?? "",
-          items: [
-            {
-              productId: product.id,
-              variantId: variant.id,
-              quantity: 1,
-              purchaseType: "full"
-            }
-          ]
-        })
+        body: JSON.stringify(
+          reserveOrderPayload({
+            productId: product.id,
+            variantId: variant.id,
+            productName: product.name,
+            purchaseType,
+            depositPercent,
+            months,
+            countryCode: country.code,
+            paymentMethod: country.paymentMethods[0]?.name ?? "",
+            contact: reserveForm
+          })
+        )
       });
-      let data: { ok?: boolean; error?: string; whatsappUrl?: string; reference?: string } = {};
+      let body: unknown = null;
       try {
-        data = (await response.json()) as typeof data;
+        body = await response.json();
       } catch {
         // A proxy or platform error page is not JSON; the status check below reports it.
       }
-      if (!response.ok || !data.ok || !data.whatsappUrl) {
-        throw new Error(data.error ?? "We could not reserve that order. Please try again or message us on WhatsApp.");
+      const outcome = readOrderResponse(response, body, {
+        totalLocal: convert(priceCents),
+        totalUsdCents: priceCents,
+        currency
+      });
+      if (!outcome.ok) {
+        throw new Error(outcome.error ?? "We could not reserve that order. Please try again or message us on WhatsApp.");
       }
-      track({ name: "order_created", valueUsdCents: priceCents, metadata: { reference: data.reference } });
-      window.location.href = data.whatsappUrl;
+      if (!outcome.order.whatsappUrl) {
+        throw new Error("We could not open WhatsApp. Please message us on WhatsApp.");
+      }
+      track({ name: "order_created", valueUsdCents: priceCents, metadata: { reference: outcome.order.reference } });
+      window.location.href = outcome.order.whatsappUrl;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Something went wrong. Please try WhatsApp.";
       setReserveError(message);
