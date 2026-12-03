@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { ArrowRight, Check, Gift, Loader2, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useCartStore } from "@/store/cart";
+import { usePromotions } from "@/store/promotions";
 import { useRegion } from "@/store/region";
 import { getVariantById } from "@/lib/data/catalog";
 import { calculateInstallment, formatMoney } from "@/lib/currency";
@@ -24,6 +25,7 @@ type Stage = "bag" | "details" | "reserved";
 export function CheckoutFlow({ user }: { user: { fullName: string; email: string; phone: string | null } | null }) {
   const cart = useCartStore();
   const { country, city, currency, rates, markupBps, price, convert, setCountry, setCity } = useRegion();
+  const promos = usePromotions();
   const [stage, setStage] = useState<Stage>("bag");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<OrderConfirmation | null>(null);
@@ -53,7 +55,18 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
     [cart.items]
   );
 
-  const subtotalUsd = lines.reduce((sum, line) => sum + line.variant.priceUsdCents * line.quantity, 0);
+  // Display mirror of the server's pricing: best promotion per device, then the bulk tier.
+  const discount = promos.cart(
+    lines.map((line) => ({
+      slug: line.product.slug,
+      brand: line.product.brand,
+      listUnitUsdCents: line.variant.priceUsdCents,
+      quantity: line.quantity
+    }))
+  );
+  const unitFor = (index: number, fallback: number) => discount.lines[index]?.unitUsdCents ?? fallback;
+  const listSubtotalUsd = discount.listSubtotalUsdCents;
+  const subtotalUsd = discount.discountedSubtotalUsdCents;
   const totalUsd = subtotalUsd + country.shippingUsdCents;
   const totalLocal = convert(totalUsd);
 
@@ -211,7 +224,7 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
               const plan =
                 line.purchaseType === "installment" && line.installment
                   ? calculateInstallment({
-                      priceUsdCents: line.variant.priceUsdCents,
+                      priceUsdCents: unitFor(lines.indexOf(line), line.variant.priceUsdCents),
                       depositPercent: line.installment.depositPercent,
                       months: line.installment.months,
                       annualAdminRateBps: 800
@@ -260,7 +273,14 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
                           +
                         </button>
                       </div>
-                      <p className="text-[13.5px] text-ivory/85">{price(line.variant.priceUsdCents * line.quantity)}</p>
+                      <div className="text-right">
+                        <p className="text-[13.5px] text-ivory/85">
+                          {price(unitFor(lines.indexOf(line), line.variant.priceUsdCents) * line.quantity)}
+                        </p>
+                        {unitFor(lines.indexOf(line), line.variant.priceUsdCents) < line.variant.priceUsdCents ? (
+                          <p className="text-[11px] text-ivory/35 line-through">{price(line.variant.priceUsdCents * line.quantity)}</p>
+                        ) : null}
+                      </div>
                     </div>
                     {plan ? (
                       <p className="mt-2 text-[11px] text-champagne/80">
@@ -272,6 +292,17 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
                 </div>
               );
             })}
+
+            {discount.nextTier ? (
+              <div className="flex items-center gap-3 rounded-2xl border border-champagne/25 bg-champagne/[0.06] p-4 text-[12.5px] text-champagne-light">
+                <Gift className="size-4 shrink-0" />
+                <span>
+                  Add {discount.nextTier.minQuantity - discount.quantity} more device
+                  {discount.nextTier.minQuantity - discount.quantity === 1 ? "" : "s"} to unlock an extra{" "}
+                  <strong>{discount.nextTier.percent}% bulk discount</strong>.
+                </span>
+              </div>
+            ) : null}
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-4">
               <div className="flex items-center justify-between gap-3">
@@ -447,14 +478,26 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
         )}
       </div>
 
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside className="lg:sticky lg:top-[calc(96px+var(--promo-h,0px))] lg:self-start">
         <div className="surface p-6">
           <p className="text-[10.5px] uppercase tracking-[0.22em] text-ivory/35">Order summary</p>
           <div className="mt-5 space-y-3 text-[13px]">
             <div className="flex justify-between">
               <span className="text-ivory/45">Devices</span>
-              <span>{formatMoney(convert(subtotalUsd), currency)}</span>
+              <span>{formatMoney(convert(listSubtotalUsd), currency)}</span>
             </div>
+            {discount.promoSavingsUsdCents > 0 ? (
+              <div className="flex justify-between text-emerald-300/90">
+                <span>Sale savings</span>
+                <span>−{formatMoney(convert(discount.promoSavingsUsdCents), currency)}</span>
+              </div>
+            ) : null}
+            {discount.bulkDiscountUsdCents > 0 && discount.bulkTier ? (
+              <div className="flex justify-between text-emerald-300/90">
+                <span>Bulk discount ({discount.bulkTier.percent}%)</span>
+                <span>−{formatMoney(convert(discount.bulkDiscountUsdCents), currency)}</span>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <span className="text-ivory/45">Delivery</span>
               <span>{country.shippingUsdCents === 0 ? "Included" : formatMoney(convert(country.shippingUsdCents), currency)}</span>

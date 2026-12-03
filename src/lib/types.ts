@@ -141,7 +141,18 @@ export type OrderIntent = {
   finalPaidAmount?: number | null;
   finalPaidCurrency?: CurrencyCode | null;
   reservationExpiresAt?: string | null;
+  /** Promotion + bulk savings already deducted from the subtotal. */
+  discountUsdCents?: number;
+  discountDetails?: OrderDiscountDetails | null;
   createdAt: string;
+};
+
+export type OrderDiscountDetails = {
+  listSubtotalUsdCents: number;
+  promoSavingsUsdCents: number;
+  bulkPercent: number | null;
+  bulkDiscountUsdCents: number;
+  promotions: Array<{ id: string; title: string; percent: number }>;
 };
 
 export type OrderItem = {

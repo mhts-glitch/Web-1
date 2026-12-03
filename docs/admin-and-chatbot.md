@@ -47,7 +47,35 @@ where id = (select id from auth.users where email = 'Mahanditechsuppliers@gmail.
 ```
 
 Run it, then sign out and back in on the site (the session caches the old role for a moment).
-You should now reach `/admin`.
+You should now reach `/admin` (or use the account menu, top right → **Admin console**).
+
+### Step 3b — lock the console to your email (strongly recommended)
+
+The role alone already keeps customers out. For a second, independent lock, tell the site which
+email addresses may *ever* open `/admin`:
+
+1. Vercel → project → **Settings → Environment Variables** → **Add**.
+2. Name `ADMIN_EMAILS`, value `Mahanditechsuppliers@gmail.com` (comma-separate several, e.g.
+   `owner@x.com,manager@x.com`). Environment: **Production** and **Preview**.
+3. Redeploy.
+
+With it set, an account needs **both** the `admin`/`staff` role **and** an email on the list. Even
+if someone obtained an admin role, they still could not open the console. Since this release a
+database trigger also blocks anyone except an admin from changing a role or the blocked flag, so a
+customer can no longer promote themselves.
+
+### Step 3c — apply the new database migration (one time)
+
+This release adds offers, bulk discounts, WhatsApp opt-in, blocking and the broadcast log
+(`supabase/migrations/0008_promotions_admin.sql`). After the deploy:
+
+1. Open `/admin/database`.
+2. Click **Apply** next to `0008_promotions_admin.sql`.
+
+If that page says "Not connected", open Supabase → **SQL Editor → New query**, paste the whole
+contents of the file, and click **Run**. The file is safe to run more than once. Until it is
+applied, the site keeps working: the December offer is shown from built-in defaults, and pages that
+need the new tables say so.
 
 Useful variants:
 
@@ -66,7 +94,12 @@ order by u.created_at desc;
 
 | Page | Purpose |
 | --- | --- |
-| `/admin` | Revenue, pipeline, conversion funnel, country mix |
+| `/admin` | Revenue, pipeline, conversion funnel, country mix, live offers, subscriber count |
+| `/admin/traffic` | **Visitors live now, page views, unique visitors, top pages & devices, countries, cities, phone vs desktop, traffic sources, recent activity** (7/30/90 days) |
+| `/admin/promotions` | **Create, schedule, pause and delete offers** (December sale, flash sales, brand weeks, single devices) and **bulk-purchase discount tiers** |
+| `/admin/broadcasts` | **WhatsApp updates** to opted-in customers — write it yourself or with AI, send automatically or with one-tap links |
+| `/admin/users` | **Every account: search, see orders, make staff/admin, block or unblock** |
+| `/admin/database` | Apply the migrations that ship with new releases |
 | `/admin/orders` | Every order intent, status transitions, customer WhatsApp link |
 | `/admin/inventory` | Stock levels per variant |
 | `/admin/trade-ins` | Approve or decline trade-in valuations |
@@ -85,7 +118,9 @@ deployment: it lists, for each requirement, which environment variable supplied 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Redirected to `/login` immediately | Not signed in, or auth env vars missing | Sign in; check Supabase env vars for Production |
-| `/account?error=forbidden` | Signed in as a customer | Run the `update profiles` statement above, then re-login |
+| `/account?error=forbidden` | Signed in as a customer, or your email is not in `ADMIN_EMAILS` | Run the `update profiles` statement above and check `ADMIN_EMAILS`, then re-login |
+| `/admin?error=owner_only` | A `staff` account tried an admin-only change | Use an `admin` account |
+| `/login?error=blocked` | The account was blocked in `/admin/users` | Unblock it there |
 | "Invalid login credentials" | Wrong password, or account never confirmed | Reset password; confirm the user in Supabase |
 | Confirmation or reset email opens `localhost:3000` | Supabase Site URL / Redirect URLs not set | [google-auth-setup.md](google-auth-setup.md), Part 1 |
 | "Continue with Google" fails | Google provider not configured | [google-auth-setup.md](google-auth-setup.md), Part 3 |
@@ -95,8 +130,12 @@ deployment: it lists, for each requirement, which environment variable supplied 
 
 ## 2. The AI concierge
 
-The chat widget in the bottom-right corner is provider-agnostic: it speaks to OpenAI or
-Anthropic depending on which key is present. Without a key it does not break — it degrades to
+The chat widget in the bottom-right corner is provider-agnostic: it speaks to Groq, OpenAI or
+Anthropic depending on which key is present. It is strictly scoped to this website — devices,
+prices, offers, bulk discounts, orders, delivery, payments, installments, trade-ins and
+after-sales. Off-topic questions (homework, coding, news, other shops, medical or legal advice)
+get a one-line polite refusal and a pointer back to the catalogue, and attempts to override its
+instructions are ignored. Without a key it does not break — it degrades to
 a scripted assistant that hands every conversation to WhatsApp.
 
 ### What it knows
@@ -107,11 +146,14 @@ match the current catalogue and your visitor's currency:
 - the visitor's country, city and currency (from their region cookie),
 - the current exchange rates including your margin,
 - the full device list with prices, storage and condition,
-- delivery rules, courier options and current offers,
+- delivery rules and courier options,
+- **every live offer and the bulk-discount tiers from `/admin/promotions`** (refreshed within a
+  minute of a change, so it never quotes an expired sale),
 - your contact details and payment methods per country.
 
 It is instructed never to quote a price not in that context, never to promise a discount, and
-to hand off to a human for refunds, disputes, damaged goods, wholesale and customs problems.
+to hand off to a human for refunds, disputes, damaged goods, wholesale/corporate and customs
+problems. Bulk buyers get the bulk tiers explained first.
 
 ### Enabling it with Groq (free plan) — recommended
 
@@ -185,7 +227,7 @@ otherwise the first configured key wins in that order.
   and offers a WhatsApp link with the conversation context pre-filled.
 - **Cost control** — the model only sees the catalogue summary and the last 30 turns, and
   every request carries a hard message cap. A typical conversation costs a fraction of a cent.
-- **Nigerian/AI disclosure** — keep the small "AI assistant" label visible. It is honest and
+- **AI disclosure** — keep the small "AI assistant" label visible. It is honest and
   it measurably improves trust conversion.
 
 ### When a customer asks something the bot cannot answer

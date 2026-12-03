@@ -74,7 +74,7 @@ export function SplitHeading({
       >
         {words.map((item, index) => (
           <span key={`${item}-${index}`} className="mr-[0.26em] inline-block overflow-hidden pb-[0.06em]" aria-hidden>
-            <motion.span variants={word} className="inline-block will-change-transform">
+            <motion.span variants={word} className="split-word inline-block will-change-transform">
               {item}
             </motion.span>
           </span>

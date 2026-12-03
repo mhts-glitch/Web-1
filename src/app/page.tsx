@@ -3,6 +3,7 @@ import Image from "next/image";
 import { ArrowRight, Calculator, HandCoins, ShieldCheck, Sparkles } from "lucide-react";
 import { Hero } from "@/components/home/hero";
 import { OfferStrip } from "@/components/marketing/offer-strip";
+import { FestiveDeals } from "@/components/marketing/festive-deals";
 import { ProductCard } from "@/components/product/product-card";
 import { Reveal, MaskedMedia, SplitHeading } from "@/components/motion/reveal";
 import { ScrollSequence } from "@/components/motion/scroll-sequence";
@@ -55,6 +56,7 @@ export default function HomePage() {
     <>
       <Hero />
       <OfferStrip />
+      <FestiveDeals products={CATALOG} />
 
       {/* Featured edit */}
       <section className="container-luxury py-20 sm:py-28">

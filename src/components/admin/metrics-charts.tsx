@@ -97,3 +97,29 @@ export function CountryChart({ data }: { data: Array<{ country: string; count: n
     </div>
   );
 }
+export function TrafficChart({ data }: { data: Array<{ date: string; views: number; visitors: number }> }) {
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+          <defs>
+            <linearGradient id="views" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#c8ab74" stopOpacity={0.4} />
+              <stop offset="100%" stopColor="#c8ab74" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="visitors" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#6ee7b7" stopOpacity={0.35} />
+              <stop offset="100%" stopColor="#6ee7b7" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+          <XAxis dataKey="date" tickFormatter={(value: string) => value.slice(5)} stroke="rgba(245,241,232,0.3)" fontSize={10} tickLine={false} axisLine={false} minTickGap={18} />
+          <YAxis stroke="rgba(245,241,232,0.3)" fontSize={10} tickLine={false} axisLine={false} width={44} allowDecimals={false} />
+          <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "rgba(245,241,232,0.5)" }} />
+          <Area type="monotone" dataKey="views" name="Page views" stroke="#c8ab74" strokeWidth={2} fill="url(#views)" />
+          <Area type="monotone" dataKey="visitors" name="Visitors" stroke="#6ee7b7" strokeWidth={2} fill="url(#visitors)" />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

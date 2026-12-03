@@ -10,6 +10,7 @@ import { getRateSettings } from "@/lib/rates";
 import { getSessionUser } from "@/lib/auth";
 import { COMPANY } from "@/lib/constants";
 import { trackRateLimit } from "@/lib/rate-limit";
+import { getPromoConfig } from "@/lib/repository/promotions";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -27,7 +28,7 @@ const bodySchema = z.object({
   threadId: z.string().uuid().nullable().optional()
 });
 
-const HANDOFF_PATTERN = /(refund|dispute|damaged|broken on arrival|complaint|lawyer|bulk order|wholesale|invoice request|customs seized)/i;
+const HANDOFF_PATTERN = /(refund|dispute|damaged|broken on arrival|complaint|lawyer|wholesale|corporate order|invoice request|customs seized)/i;
 
 export async function POST(request: Request) {
   const limited = await trackRateLimit(request, "ai-chat", 20, 60);
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const [serverRegion, rates, user] = await Promise.all([getServerRegion(), getRateSettings(), getSessionUser()]);
+  const [rates, user, promoConfig] = await Promise.all([getRateSettings(), getSessionUser(), getPromoConfig()]);
+  const serverRegion = await getServerRegion({ profileCountry: user?.countryCode });
 
   // The visitor's own country selection must win over IP geolocation, otherwise
   // someone browsing from Kenya about a Uganda delivery gets wrong pricing.
@@ -80,7 +82,8 @@ export async function POST(request: Request) {
         currency: region.currency,
         rates: rates.rates,
         unitsPerUsd,
-        city: jar.get("mts-city")?.value || undefined
+        city: jar.get("mts-city")?.value || undefined,
+        promoConfig
       }),
       messages: await convertToModelMessages(uiMessages),
       temperature: 0.4,

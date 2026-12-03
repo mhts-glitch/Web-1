@@ -15,7 +15,8 @@ export async function POST(request: Request) {
   const url = new URL(request.url);
   const kind = url.searchParams.get("kind") ?? "trade-in";
 
-  const [region, rates, user] = await Promise.all([getServerRegion(), getRateSettings(), getSessionUser()]);
+  const [rates, user] = await Promise.all([getRateSettings(), getSessionUser()]);
+  const region = await getServerRegion({ profileCountry: user?.countryCode });
   const unitsPerUsd = rates.rates[region.currency] ?? 1;
 
   try {

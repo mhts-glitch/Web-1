@@ -7,6 +7,7 @@ import { ArrowUpRight, Heart } from "lucide-react";
 import type { CatalogProduct } from "@/lib/types";
 import { getStartingPrice } from "@/lib/data/catalog";
 import { useRegion } from "@/store/region";
+import { usePromotions } from "@/store/promotions";
 import { useWishlistStore } from "@/store/wishlist";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,8 @@ export function ProductCard({
   index?: number;
 }) {
   const { price } = useRegion();
+  const { priceFor } = usePromotions();
+  const quote = priceFor(product, getStartingPrice(product));
   const wishlist = useWishlistStore();
   const saved = wishlist.ids.includes(product.id);
   const inStock = product.variants.some((variant) => variant.stock > 0);
@@ -45,7 +48,12 @@ export function ProductCard({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent opacity-70" />
 
-          <div className="absolute left-3 top-3 flex flex-col gap-1.5">
+          <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+            {quote.promotion ? (
+              <span className="sale-ribbon rounded-full px-2.5 py-1 text-[10.5px] font-semibold tracking-wide text-ink shadow-glow">
+                -{quote.promotion.discountPercent}%
+              </span>
+            ) : null}
             {product.newArrival ? <Badge variant="gold">New</Badge> : null}
             {!inStock ? <Badge variant="danger">Waitlist</Badge> : null}
           </div>
@@ -87,7 +95,10 @@ export function ProductCard({
           </div>
           <div className="shrink-0 text-right">
             <p className="text-[10px] uppercase tracking-[0.14em] text-ivory/30">From</p>
-            <p className="mt-0.5 text-[14px] font-medium text-champagne-light">{price(getStartingPrice(product))}</p>
+            <p className="mt-0.5 text-[14px] font-medium text-champagne-light">{price(quote.finalUsdCents)}</p>
+            {quote.promotion ? (
+              <p className="text-[11px] text-ivory/35 line-through decoration-rose-400/70">{price(quote.listUsdCents)}</p>
+            ) : null}
           </div>
         </div>
       </Link>

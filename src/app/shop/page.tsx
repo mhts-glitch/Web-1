@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 export default async function ShopPage({
   searchParams
 }: {
-  searchParams: Promise<{ brand?: string; q?: string }>;
+  searchParams: Promise<{ brand?: string; q?: string; offer?: string }>;
 }) {
-  const { brand, q } = await searchParams;
+  const { brand, q, offer } = await searchParams;
   const initialBrand: Brand | "All" = brand === "Apple" || brand === "Samsung" ? brand : "All";
 
   return (
@@ -30,7 +30,7 @@ export default async function ShopPage({
         <OfferStrip />
       </div>
       <section className="container-luxury py-10">
-        <CatalogBrowser products={CATALOG} initialBrand={initialBrand} initialQuery={q ?? ""} />
+        <CatalogBrowser products={CATALOG} initialBrand={initialBrand} initialQuery={q ?? ""} initialOffer={offer === "1"} />
       </section>
     </>
   );

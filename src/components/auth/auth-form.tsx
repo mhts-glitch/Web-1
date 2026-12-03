@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail, MessageCircle } from "lucide-react";
+import { COUNTRIES } from "@/lib/constants";
+import { SUPABASE_PUBLIC_KEY, SUPABASE_URL } from "@/lib/env";
+import { useRegion } from "@/store/region";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { authCallbackUrl, rememberNext, safeNext } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
@@ -43,7 +46,42 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
     return null;
   }, [params]);
 
+  const region = useRegion();
   const [fullName, setFullName] = useState("");
+  const [countryCode, setCountryCode] = useState(region.country.code);
+  const [phone, setPhone] = useState("");
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const dialCode = COUNTRIES.find((entry) => entry.code === countryCode)?.dialCode ?? "+";
+  /** null = still checking, true/false = what Supabase reports for the Google provider. */
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
+
+  // Ask Supabase which providers are switched on, so a disabled Google provider
+  // shows a clear message here instead of a raw JSON error page from Supabase.
+  useEffect(() => {
+    if (!configured || !SUPABASE_URL || !SUPABASE_PUBLIC_KEY) {
+      setGoogleEnabled(false);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_PUBLIC_KEY }, signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((settings: { external?: Record<string, boolean> } | null) => {
+        // If the settings call itself fails, let the button try rather than hide it.
+        setGoogleEnabled(settings ? Boolean(settings.external?.google) : true);
+      })
+      .catch(() => setGoogleEnabled(true));
+    return () => controller.abort();
+  }, [configured]);
+
+  /** E.164-ish: keep digits, prefix the chosen country's dial code when the user typed a local number. */
+  function normalisedPhone() {
+    const raw = phone.trim();
+    if (!raw) return "";
+    if (raw.startsWith("+")) return `+${raw.replace(/\D/g, "")}`;
+    const digits = raw.replace(/\D/g, "").replace(/^0+/, "");
+    const prefix = dialCode.replace(/\D/g, "");
+    return prefix ? `+${prefix}${digits}` : `+${digits}`;
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,11 +106,21 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
       }
 
       if (mode === "register") {
+        const fullPhone = normalisedPhone();
+        if (whatsappOptIn && fullPhone.replace(/\D/g, "").length < 9) {
+          toast.error("Add your WhatsApp number to receive updates, or untick the updates box.");
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { full_name: fullName },
+            data: {
+              full_name: fullName,
+              phone: fullPhone,
+              country_code: countryCode,
+              whatsapp_opt_in: Boolean(whatsappOptIn && fullPhone)
+            },
             emailRedirectTo: callbackUrl()
           }
         });
@@ -112,6 +160,10 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
   }
 
   async function handleGoogle() {
+    if (googleEnabled === false) {
+      toast.info("Google sign-in is being switched on. Please use email and password for now.");
+      return;
+    }
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       toast.error("Google sign-in is not configured on this deployment yet.");
@@ -182,6 +234,59 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
             <Input id="fullName" value={fullName} onChange={(event) => setFullName(event.target.value)} className="mt-2" required autoComplete="name" />
           </div>
         ) : null}
+        {mode === "register" ? (
+          <>
+            <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] gap-3">
+              <div>
+                <Label htmlFor="country">Country</Label>
+                <select
+                  id="country"
+                  value={countryCode}
+                  onChange={(event) => setCountryCode(event.target.value)}
+                  className="mt-2 h-11 w-full rounded-xl border border-white/12 bg-graphite px-3 text-[13px] text-ivory focus:border-champagne/50 focus:outline-none"
+                >
+                  {COUNTRIES.map((entry) => (
+                    <option key={entry.code} value={entry.code}>
+                      {entry.flag} {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="phone">WhatsApp number</Label>
+                <div className="relative mt-2">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-ivory/40">
+                    {dialCode.length > 1 ? dialCode : ""}
+                  </span>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="712 345 678"
+                    autoComplete="tel-national"
+                    className={dialCode.length > 1 ? "pl-14" : ""}
+                  />
+                </div>
+              </div>
+            </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.05] p-3.5">
+              <input
+                type="checkbox"
+                checked={whatsappOptIn}
+                onChange={(event) => setWhatsappOptIn(event.target.checked)}
+                className="mt-0.5 size-4 accent-emerald-400"
+              />
+              <span className="text-[12px] leading-relaxed text-ivory/70">
+                <span className="flex items-center gap-1.5 font-medium text-ivory">
+                  <MessageCircle className="size-3.5 text-emerald-300" /> Send me updates on WhatsApp
+                </span>
+                New devices, restocks, discounts and festive offers. Reply STOP any time to unsubscribe.
+              </span>
+            </label>
+          </>
+        ) : null}
         <div>
           <Label htmlFor="email">Email</Label>
           <Input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2" required autoComplete="email" />
@@ -221,9 +326,23 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
           <div className="my-5 flex items-center gap-3 text-[10.5px] uppercase tracking-[0.2em] text-ivory/25">
             <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
           </div>
-          <Button variant="outline" size="lg" className="w-full" onClick={handleGoogle} type="button" disabled={busy}>
-            Continue with Google
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-full gap-3"
+            onClick={handleGoogle}
+            type="button"
+            disabled={busy || googleEnabled === null}
+            aria-describedby={googleEnabled === false ? "google-status" : undefined}
+          >
+            <GoogleMark />
+            {mode === "register" ? "Sign up with Google" : "Continue with Google"}
           </Button>
+          {googleEnabled === false ? (
+            <p id="google-status" className="mt-2 text-center text-[11px] text-ivory/35">
+              Google sign-in is not switched on yet — email and password work now.
+            </p>
+          ) : null}
           <p className="mt-5 text-center text-[12.5px] text-ivory/40">
             {mode === "login" ? (
               <>
@@ -250,5 +369,13 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
         </p>
       )}
     </div>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+      <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.4-1.66 4.1-5.5 4.1-3.3 0-6-2.74-6-6.2s2.7-6.2 6-6.2c1.88 0 3.14.8 3.86 1.49l2.63-2.54C16.83 3.2 14.63 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.66 0 9.4-3.98 9.4-9.58 0-.64-.07-1.13-.16-1.62H12z" />
+    </svg>
   );
 }

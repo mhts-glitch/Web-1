@@ -249,7 +249,7 @@ export function InstallmentCalculator({ initialSlug }: { initialSlug?: string })
         </div>
       </div>
 
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside className="lg:sticky lg:top-[calc(96px+var(--promo-h,0px))] lg:self-start">
         <div className="surface overflow-hidden p-6">
           <p className="text-[10.5px] uppercase tracking-[0.22em] text-ivory/35">Your plan</p>
           <p className="display mt-4 text-[clamp(2rem,4vw,2.8rem)] text-champagne-light">

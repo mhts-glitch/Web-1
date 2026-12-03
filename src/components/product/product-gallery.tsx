@@ -27,7 +27,7 @@ export function ProductGallery({
   const mainImage = getColorImage(product, selected) ?? images[0] ?? product.image;
 
   return (
-    <div className="lg:sticky lg:top-24">
+    <div className="lg:sticky lg:top-[calc(96px+var(--promo-h,0px))]">
       <div
         ref={ref}
         onPointerMove={(event) => {

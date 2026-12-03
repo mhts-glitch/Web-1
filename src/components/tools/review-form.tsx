@@ -65,7 +65,7 @@ export function ReviewForm() {
 
   if (done) {
     return (
-      <div className="surface p-6 lg:sticky lg:top-24 lg:self-start">
+      <div className="surface p-6 lg:sticky lg:top-[calc(96px+var(--promo-h,0px))] lg:self-start">
         <p className="text-[14px] text-ivory">Review received.</p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-ivory/45">
           Our team verifies each review against an order reference before publishing. You will also receive an update on
@@ -114,7 +114,7 @@ export function ReviewForm() {
   }
 
   return (
-    <form onSubmit={submit} className="surface space-y-4 p-6 lg:sticky lg:top-24 lg:self-start">
+    <form onSubmit={submit} className="surface space-y-4 p-6 lg:sticky lg:top-[calc(96px+var(--promo-h,0px))] lg:self-start">
       <div>
         <p className="text-[14px] font-medium text-ivory">Write a review</p>
         <p className="mt-1 text-[11.5px] leading-relaxed text-ivory/40">

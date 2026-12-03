@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal, Sparkles } from "lucide-react";
+import { usePromotions } from "@/store/promotions";
 import { ProductCard } from "./product-card";
 import type { Brand, CatalogProduct, Condition } from "@/lib/types";
 import { getStartingPrice } from "@/lib/data/catalog";
@@ -21,12 +22,16 @@ const PRICE_BANDS = [
 export function CatalogBrowser({
   products,
   initialBrand = "All",
-  initialQuery = ""
+  initialQuery = "",
+  initialOffer = false
 }: {
   products: CatalogProduct[];
   initialBrand?: Brand | "All";
   initialQuery?: string;
+  initialOffer?: boolean;
 }) {
+  const { promotionFor, live } = usePromotions();
+  const [onlyOffers, setOnlyOffers] = useState(initialOffer);
   const [brand, setBrand] = useState<Brand | "All">(initialBrand);
   const [band, setBand] = useState("all");
   const [condition, setCondition] = useState<Condition | "all">("all");
@@ -39,6 +44,7 @@ export function CatalogBrowser({
     const term = query.trim().toLowerCase();
     const list = products.filter((product) => {
       if (brand !== "All" && product.brand !== brand) return false;
+      if (onlyOffers && !promotionFor(product)) return false;
       if (!bandConfig.test(product)) return false;
       if (condition !== "all" && !product.variants.some((variant) => variant.condition === condition && variant.stock > 0))
         return false;
@@ -56,7 +62,7 @@ export function CatalogBrowser({
       default:
         return list;
     }
-  }, [products, brand, band, condition, sort, query]);
+  }, [products, brand, band, condition, sort, query, onlyOffers, promotionFor]);
 
   return (
     <div>
@@ -76,6 +82,22 @@ export function CatalogBrowser({
             </button>
           ))}
         </div>
+
+        {live.length ? (
+          <button
+            type="button"
+            aria-pressed={onlyOffers}
+            onClick={() => setOnlyOffers((value) => !value)}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12.5px] transition-colors",
+              onlyOffers
+                ? "border-champagne bg-champagne text-ink"
+                : "border-champagne/40 text-champagne-light hover:bg-champagne/10"
+            )}
+          >
+            <Sparkles className="size-3.5" /> On offer
+          </button>
+        ) : null}
 
         <button
           type="button"

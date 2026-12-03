@@ -74,7 +74,7 @@ describe("migrations", () => {
     expect(first.map((entry) => entry.file)).toEqual(files);
     expect(first.every((entry) => entry.status === "applied")).toBe(true);
     const afterFirst = await counts(db);
-    expect(afterFirst).toEqual({ countries: 8, currencies: 8, media: 16, reviews: 210, policies: 48 });
+    expect(afterFirst).toEqual({ countries: 8, currencies: 8, media: 16, reviews: 210, policies: 51 });
 
     const second = await applyMigrations(db);
     expect(second.every((entry) => entry.status === "applied")).toBe(true);

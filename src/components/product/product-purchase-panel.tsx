@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Check, Gift, Minus, Plus, ShieldCheck, Truck } from "lucide-react";
 import type { CatalogProduct, Condition, ProductVariant, PurchaseType } from "@/lib/types";
 import { useRegion } from "@/store/region";
+import { usePromotions } from "@/store/promotions";
+import { InlineCountdown } from "@/components/marketing/countdown";
 import { useCartStore } from "@/store/cart";
 import { calculateInstallment, formatMoney } from "@/lib/currency";
 import { readOrderResponse, reserveOrderPayload } from "@/lib/orders-response";
@@ -28,6 +30,7 @@ export function ProductPurchasePanel({
   onColorChange?: (color: string) => void;
 }) {
   const { currency, price, convert, country, city } = useRegion();
+  const { priceFor, tiers } = usePromotions();
   const add = useCartStore((state) => state.add);
   const router = useRouter();
 
@@ -59,7 +62,10 @@ export function ProductPurchasePanel({
       (entry) => entry.storage === storage && entry.condition === condition && entry.color === activeColor
     ) ?? colorOptions[0];
 
-  const priceCents = variant?.priceUsdCents ?? 0;
+  const listCents = variant?.priceUsdCents ?? 0;
+  const quote = priceFor(product, listCents);
+  // Everything below (installments, reservation text) uses the live sale price.
+  const priceCents = quote.finalUsdCents;
   const plan = calculateInstallment({
     priceUsdCents: priceCents,
     depositPercent,
@@ -109,7 +115,9 @@ export function ProductPurchasePanel({
       `📱 ${product.name} — ${storage}, ${activeColor || colorOptions[0]?.color}, ${
         condition === "brand-new" ? "Brand new" : "Certified pre-owned"
       }`,
-      `💰 Listed price: ${price(priceCents)}`,
+      quote.promotion
+        ? `💰 Sale price: ${price(priceCents)} (was ${price(listCents)} — ${quote.promotion.title} -${quote.promotion.discountPercent}%)`
+        : `💰 Listed price: ${price(priceCents)}`,
       `📦 Payment option: ${purchaseOptionLabel}`,
       `👤 Name: ${reserveForm.fullName.trim()}`,
       `📞 WhatsApp: ${reserveForm.phone.trim()}`,
@@ -193,11 +201,34 @@ export function ProductPurchasePanel({
         <p className="mt-3 max-w-md text-[14px] leading-relaxed text-ivory/50">{product.shortDescription}</p>
       </div>
 
-      <div className="flex items-baseline gap-3">
-        <span className="display text-[2rem] text-ivory">{price(priceCents)}</span>
-        <span className="text-[12px] text-ivory/35">
-          {currency !== "USD" ? `≈ $${(priceCents / 100).toLocaleString()} USD` : "Excl. delivery"}
-        </span>
+      <div>
+        {quote.promotion ? (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="sale-ribbon rounded-full px-3 py-1 text-[11px] font-semibold text-ink">
+              {quote.promotion.title} · -{quote.promotion.discountPercent}%
+            </span>
+            <span className="text-[11.5px] text-ivory/45">
+              Ends in <InlineCountdown endsAt={quote.promotion.endsAt} className="text-champagne-light" />
+            </span>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="display text-[2rem] text-ivory">{price(priceCents)}</span>
+          {quote.promotion ? (
+            <span className="text-[15px] text-ivory/35 line-through decoration-rose-400/70">{price(listCents)}</span>
+          ) : null}
+          <span className="text-[12px] text-ivory/35">
+            {currency !== "USD" ? `≈ $${(priceCents / 100).toLocaleString()} USD` : "Excl. delivery"}
+          </span>
+        </div>
+        {quote.promotion ? (
+          <p className="mt-1.5 text-[12.5px] font-medium text-emerald-300/90">You save {price(quote.savingsUsdCents)}</p>
+        ) : null}
+        {tiers.length ? (
+          <p className="mt-2 text-[11.5px] text-ivory/45">
+            Bulk savings: {tiers.map((tier) => `${tier.minQuantity}+ devices, extra ${tier.percent}% off`).join(" · ")}
+          </p>
+        ) : null}
       </div>
 
       <div>
