@@ -105,22 +105,70 @@ match the current catalogue and your visitor's currency:
 It is instructed never to quote a price not in that context, never to promise a discount, and
 to hand off to a human for refunds, disputes, damaged goods, wholesale and customs problems.
 
-### Enabling it
+### Enabling it with Groq (free plan) — recommended
 
-1. Get an API key:
-   - **OpenAI** — platform.openai.com → API keys. Set `OPENAI_API_KEY` and optionally
-     `OPENAI_MODEL` (default `gpt-4.1-mini`).
-   - **Anthropic** — console.anthropic.com → API keys. Set `ANTHROPIC_API_KEY` and optionally
-     `ANTHROPIC_MODEL` (default `claude-sonnet-4-5`).
-2. Set `AI_PROVIDER` to `openai` or `anthropic` if you configure both; otherwise the key that
-   exists wins.
-3. Add the variables in Vercel for **Production and Preview**, then redeploy.
-4. Verify: open the site, click the chat bubble, ask "what iPhones do you have under $800?".
-   Confirm `/admin/settings` shows the provider name. If the panel says *not configured*, the
-   key did not reach the build.
+1. Go to **console.groq.com/keys** → **Create API Key**. Copy it; it starts with `gsk_` and is
+   shown only once.
+2. In Vercel → your project → **Settings → Environment Variables**, add for
+   **Production** (and Preview if you use previews):
+
+   | Variable | Value |
+   | --- | --- |
+   | `GROQ_API_KEY` | `gsk_...` |
+   | `GROQ_MODEL` | `openai/gpt-oss-120b` (or `openai/gpt-oss-20b` for lower latency) |
+   | `AI_PROVIDER` | `groq` |
+
+   Do not add `NEXT_PUBLIC_` to any of these.
+3. **Redeploy** (Deployments → ⋯ → Redeploy). Environment variables are read at build time
+   for `NEXT_PUBLIC_*` and at request time for secrets, but a redeploy is the reliable way to
+   guarantee the new key is live.
+4. Verify with the built-in health check — this makes one tiny real request and reports
+   exactly what happened:
+
+   ```
+   https://<your-domain>/api/ai/health?key=<CRON_SECRET>
+   ```
+
+   A healthy response looks like:
+
+   ```json
+   { "ok": true, "provider": "groq", "model": "openai/gpt-oss-120b", "latencyMs": 812, "sample": "ready" }
+   ```
+
+   Common failures and their meaning:
+
+   | Response | Meaning | Fix |
+   | --- | --- | --- |
+   | `configured: false` | No key found | Add `GROQ_API_KEY`, redeploy |
+   | `401` / "invalid api key" | Key rejected | Recreate at console.groq.com/keys; check you pasted the whole key |
+   | `404` / model error | Model id unavailable on your plan | Set `GROQ_MODEL=openai/gpt-oss-20b` |
+   | `429` | Free-tier limit (30 req/min, 1,000 req/day) | Wait, or switch model |
+   | `401 Unauthorized` from the health route | Missing/wrong `?key=` | Use your `CRON_SECRET` |
+
+5. Then open the site, click the chat bubble and ask "what iPhones do you have under $800?".
+   `/admin/settings` shows `groq · openai/gpt-oss-120b` once it resolves.
+
+**Free-plan facts worth knowing:** Groq retired the Llama models from the free tier in August
+2026, so `llama-3.3-70b-versatile` will fail with a model error even though most tutorials
+still use it. The free chat models are `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and
+`qwen/qwen3.8-27b`, each capped at 30 requests/minute, 1,000 requests/day and 200,000 tokens/day.
+8,000 tokens/minute is the limit you will hit first on long conversations, because the system
+prompt carries the catalogue. To stay under it the prompt sends a compact catalogue summary
+rather than every variant.
+
+### Alternative providers
+
+- **OpenAI** — `OPENAI_API_KEY`, optional `OPENAI_MODEL` (default `gpt-4.1-mini`).
+- **Anthropic** — `ANTHROPIC_API_KEY`, optional `ANTHROPIC_MODEL` (default `claude-sonnet-4-5`).
+
+Set `AI_PROVIDER` to `groq`, `openai` or `anthropic` when more than one key is present;
+otherwise the first configured key wins in that order.
 
 ### Behaviour you should know
 
+- **Provider failover** — if Groq returns an error the widget shows the handoff button
+  rather than a dead conversation. The detail lands in the Vercel function logs prefixed
+  `[mahandi] AI chat failed`.
 - **Rate limit** — 20 messages per minute per IP. Behind Upstash/KV it is shared across
   instances; without it the limit is per-instance (weaker, still useful).
 - **Streaming** — replies stream token by token; `maxDuration` is 45s, well inside Hobby's
@@ -139,7 +187,7 @@ thread to continue on your own phone — the transcript stays attached to the re
 
 ### Turning it off
 
-Remove `AI_PROVIDER` and both keys, then redeploy. The widget falls back to the WhatsApp
+Remove `GROQ_API_KEY` (and any other AI key), then redeploy. The widget falls back to the WhatsApp
 handoff with no code change.
 
 ---

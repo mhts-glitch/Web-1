@@ -1,4 +1,4 @@
-import { COMPANY, COUNTRIES } from "../constants";
+import { COMPANY, COUNTRIES, LOGISTICS } from "../constants";
 import { CATALOG } from "../data/catalog";
 
 export function buildSystemPrompt(input: {
@@ -6,6 +6,7 @@ export function buildSystemPrompt(input: {
   currency: string;
   rates: Record<string, number>;
   unitsPerUsd: number;
+  city?: string;
 }) {
   const catalog = CATALOG.map((product) => {
     const cheapest = Math.min(...product.variants.map((variant) => variant.priceUsdCents));
@@ -28,7 +29,7 @@ CONTACT
 - Email: ${COMPANY.email}
 
 CURRENT VISITOR CONTEXT
-- Country: ${input.countryName}, currency: ${input.currency}
+- Country: ${input.countryName}${input.city ? `, city: ${input.city}` : ""}, currency: ${input.currency}
 - 1 USD = ${input.unitsPerUsd} ${input.currency} (catalog prices are set in USD, then converted)
 - Operational rates: ${Object.entries(input.rates)
     .map(([code, value]) => `${code} ${value}`)
@@ -51,6 +52,9 @@ RULES
 8. If the request is about a dispute, refund, damaged device, or a custom bulk/corporate order, answer briefly then recommend a human specialist and provide the WhatsApp link.
 9. If you do not know something, say so and offer the specialist handoff rather than guessing.
 10. You may answer in English or Swahili if the visitor writes in Swahili.
+11. Delivery: same-day across Mombasa for confirmed orders before ${LOGISTICS.dispatchCutoff}, 24–48h nationwide, and every regional or international order travels by ${LOGISTICS.courierLabel}. Delivery is currently free on all orders.
+12. Every device ships with a free tempered glass screen protector and a protective back cover. Mention this as included, never as an upsell.
+13. If the visitor asks to buy, give the price in their currency, then tell them to reserve on the site (which creates an MTS reference) or message ${COMPANY.phoneDisplay}. Never invent a payment link.
 
 Respond in plain text with short paragraphs. Use a WhatsApp-friendly structure, no markdown tables.`;
 }

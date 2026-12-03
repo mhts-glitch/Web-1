@@ -4,6 +4,8 @@ import { z } from "zod";
 import { getAiProvider } from "@/lib/ai/provider";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { getServerRegion } from "@/lib/region";
+import { getCountry } from "@/lib/constants";
+import { cookies } from "next/headers";
 import { getRateSettings } from "@/lib/rates";
 import { getSessionUser } from "@/lib/auth";
 import { COMPANY } from "@/lib/constants";
@@ -38,7 +40,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const [region, rates, user] = await Promise.all([getServerRegion(), getRateSettings(), getSessionUser()]);
+  const [serverRegion, rates, user] = await Promise.all([getServerRegion(), getRateSettings(), getSessionUser()]);
+
+  // The visitor's own country selection must win over IP geolocation, otherwise
+  // someone browsing from Kenya about a Uganda delivery gets wrong pricing.
+  const jar = await cookies();
+  const chosen = jar.get("mts-region")?.value;
+  const chosenCountry = chosen ? getCountry(chosen) : null;
+  const region = chosenCountry
+    ? { ...serverRegion, country: chosenCountry, currency: chosenCountry.currency }
+    : serverRegion;
   const unitsPerUsd = rates.rates[region.currency] ?? 1;
   const lastUserMessage = [...parsed.messages].reverse().find((message) => message.role === "user")?.content ?? "";
   const handoff = HANDOFF_PATTERN.test(lastUserMessage);
@@ -46,9 +57,11 @@ export async function POST(request: Request) {
   const provider = getAiProvider();
   if (!provider) {
     return NextResponse.json({
+      ok: false,
+      enabled: false,
       reply: handoff
         ? "Let me connect you with a specialist who can handle this properly. Tap below and our Mombasa team will pick it up on WhatsApp."
-        : `Our AI concierge is not yet enabled on this deployment, but a specialist can help right now on WhatsApp at ${COMPANY.phoneDisplay} — including exact pricing in ${region.currency} and delivery to ${region.country.name}.`,
+        : `Our live assistant is not switched on yet, but a specialist can help right now on WhatsApp at ${COMPANY.phoneDisplay} — including exact pricing in ${region.currency} and delivery to ${region.country.name}.`,
       handoff: true
     });
   }
@@ -66,10 +79,12 @@ export async function POST(request: Request) {
         countryName: region.country.name,
         currency: region.currency,
         rates: rates.rates,
-        unitsPerUsd
+        unitsPerUsd,
+        city: jar.get("mts-city")?.value || undefined
       }),
       messages: await convertToModelMessages(uiMessages),
       temperature: 0.4,
+      // Groq rejects several OpenAI-only tuning params, so nothing else is set here.
       maxOutputTokens: 700,
       abortSignal: AbortSignal.timeout(40_000)
     });

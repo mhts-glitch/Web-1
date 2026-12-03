@@ -169,8 +169,8 @@ See `.env.example`. The app reads **both** Supabase naming schemes, so either se
 Resolution order is publishable → anon, service-role → secret. `/admin/settings` shows which variable each value came
 from (names only, never secrets) so a misconfiguration is diagnosable from the deployed app.
 
-Required in production beyond Supabase: `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`, and one of `OPENAI_API_KEY` /
-`ANTHROPIC_API_KEY`. Optional: `EXCHANGE_RATE_API_URL`, `UPSTASH_REDIS_REST_*` or `KV_REST_API_*`, WhatsApp Business
+Required in production beyond Supabase: `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`, and one AI key — `GROQ_API_KEY`
+(recommended, free plan), `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. Optional: `EXCHANGE_RATE_API_URL`, `UPSTASH_REDIS_REST_*` or `KV_REST_API_*`, WhatsApp Business
 Platform credentials.
 
 ## Cron on Vercel Hobby

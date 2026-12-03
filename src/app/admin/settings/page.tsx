@@ -1,6 +1,7 @@
 import { getRateSettings } from "@/lib/rates";
 import { describePublicConfig } from "@/lib/env";
 import { describeAdminKeySource, hasExposedSecretKey } from "@/lib/env.server";
+import { describeAiProvider } from "@/lib/ai/provider";
 import { hasSupabaseAdminConfig } from "@/lib/supabase/admin";
 import { EnvDiagnostics } from "@/components/admin/env-diagnostics";
 import { COUNTRIES } from "@/lib/constants";
@@ -14,11 +15,7 @@ export default async function AdminSettingsPage() {
   const adminKeySource = hasExposedSecretKey()
     ? "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY — rotate it"
     : describeAdminKeySource();
-  const aiProvider = process.env.ANTHROPIC_API_KEY
-    ? "anthropic"
-    : process.env.OPENAI_API_KEY
-      ? "openai"
-      : null;
+  const aiProvider = describeAiProvider();
   const rateLimit =
     process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL ? "distributed (Redis)" : "per-instance";
 
