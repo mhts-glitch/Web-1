@@ -1,13 +1,15 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Calculator, HandCoins, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Calculator, HandCoins, ShieldCheck, Sparkles } from "lucide-react";
 import { Hero } from "@/components/home/hero";
+import { OfferStrip } from "@/components/marketing/offer-strip";
 import { ProductCard } from "@/components/product/product-card";
 import { Reveal, MaskedMedia, SplitHeading } from "@/components/motion/reveal";
 import { ScrollSequence } from "@/components/motion/scroll-sequence";
 import { Button } from "@/components/ui/button";
 import { SectionHeading, StatBlock } from "@/components/ui/section";
 import { CATALOG, getFeaturedProducts, REVIEWS } from "@/lib/data/catalog";
+import { ReviewSlider } from "@/components/reviews/review-slider";
 import { COMPANY } from "@/lib/constants";
 
 const FRAMES = [
@@ -50,6 +52,7 @@ export default function HomePage() {
   return (
     <>
       <Hero />
+      <OfferStrip />
 
       {/* Featured edit */}
       <section className="container-luxury py-20 sm:py-28">
@@ -219,23 +222,15 @@ export default function HomePage() {
 
         <div className="mt-16">
           <SectionHeading eyebrow="Client stories" title="Trust, in their words." />
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {REVIEWS.map((review, index) => (
-              <Reveal key={review.id} delay={index * 0.08} className="surface flex flex-col p-6">
-                <div className="flex gap-0.5">
-                  {Array.from({ length: review.rating }).map((_, starIndex) => (
-                    <Star key={starIndex} className="size-3.5 fill-champagne text-champagne" />
-                  ))}
-                </div>
-                <h3 className="mt-4 text-[15px] font-medium text-ivory">{review.title}</h3>
-                <p className="mt-2 flex-1 text-[13.5px] leading-relaxed text-ivory/50">{review.body}</p>
-                <div className="mt-5 flex items-center justify-between border-t border-white/8 pt-4 text-[11.5px] text-ivory/40">
-                  <span>{review.customerName} · {review.country}</span>
-                  <span className="text-emerald-300/70">Verified</span>
-                </div>
-              </Reveal>
-            ))}
+          <div className="mt-10">
+            <ReviewSlider reviews={REVIEWS} perView={3} showFilters={false} />
           </div>
+          <Link
+            href="/reviews"
+            className="mt-8 inline-flex items-center gap-2 text-[13px] text-champagne-light transition-colors hover:text-champagne"
+          >
+            Read all {REVIEWS.length} verified reviews <ArrowRight className="size-3.5" />
+          </Link>
         </div>
       </section>
 

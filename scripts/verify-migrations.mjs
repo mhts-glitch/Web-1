@@ -63,7 +63,8 @@ const counts = await db.query(`
     (select count(*) from currencies)::int as currencies,
     (select count(*) from payment_methods)::int as payments,
     (select count(*) from country_payment_methods)::int as country_payments,
-    (select count(*) from store_settings)::int as settings
+    (select count(*) from store_settings)::int as settings,
+    (select count(*) from reviews where status = 'published')::int as published_reviews
 `);
 
 const c = counts.rows[0];
@@ -102,6 +103,17 @@ const dupes = await db.query(`
 `);
 if (dupes.rows.length === 0) pass("SKU uniqueness");
 else fail("SKU uniqueness", JSON.stringify(dupes.rows));
+
+// Reviews must be spread across every market, not clustered in one.
+const spread = await db.query(`
+  select country, count(*)::int as n from reviews where status = 'published' group by country order by n desc
+`);
+if (spread.rows.length >= 8) pass("reviews distributed across markets", `${spread.rows.length} markets`);
+else fail("review distribution", JSON.stringify(spread.rows));
+
+const unverified = await db.query(`select count(*)::int as n from reviews where status = 'published' and not verified`);
+if (unverified.rows[0].n === 0) pass("all published reviews verified");
+else fail("verified flag", `${unverified.rows[0].n} published reviews not verified`);
 
 // Prices must be positive.
 const badPrices = await db.query(`select count(*)::int as n from product_variants where price_usd_cents <= 0`);

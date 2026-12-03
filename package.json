@@ -14,6 +14,7 @@
     "test:e2e": "playwright test",
     "verify:db": "node scripts/verify-migrations.mjs",
     "db:seed": "node scripts/export-catalog-sql.mjs > supabase/migrations/0004_variants.sql",
+    "db:reviews": "node scripts/export-reviews-sql.mjs",
     "media:render": "node scripts/generate-device-renders.mjs"
   },
   "dependencies": {

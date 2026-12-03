@@ -127,3 +127,42 @@ describe("buildAdminCustomerLink", () => {
     expect(link).toContain("MTS-ORD-2601-ABCDEFGH");
   });
 });
+describe("delivery and current offer", () => {
+  const base = {
+    reference: "MTS-ORD-2601-ZZZZZZZZ",
+    items,
+    totalLocal: 155_400,
+    totalUsdCents: 120_000,
+    currency: "KES" as const,
+    countryName: "Kenya",
+    city: "Mombasa",
+    paymentMethod: "M-Pesa",
+    purchaseType: "full" as const
+  };
+
+  it("states the courier, the free delivery offer and the free accessories", () => {
+    const message = buildOrderMessage(base);
+    expect(message).toContain("DHL Express");
+    expect(message).toContain("FedEx Courier Services");
+    expect(message).toContain("free express courier");
+    expect(message).toContain("Tempered glass screen protector");
+    expect(message).toContain("Premium protective back cover");
+  });
+
+  it("includes the delivery area when the customer gives one", () => {
+    expect(buildOrderMessage({ ...base, address: "Nyali, near City Mall" })).toContain("Nyali, near City Mall");
+  });
+
+  it("carries the same promise into installment applications", () => {
+    const message = buildInstallmentMessage({
+      reference: "MTS-INS-2601-ZZZZZZZZ",
+      device: "iPhone 16 Pro — 256GB",
+      deposit: "KSh 60,000",
+      monthly: "KSh 18,000",
+      months: 6,
+      country: "Kenya"
+    });
+    expect(message).toContain("free express courier");
+    expect(message).toContain("Tempered glass screen protector");
+  });
+});

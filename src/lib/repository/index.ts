@@ -17,6 +17,9 @@ export {
 export {
   approveReview,
   createReview,
+  getReviewsByReference,
+  listPublishedReviews,
+  setReviewStatus,
   ensureThread,
   listMessages,
   listPendingReviews,

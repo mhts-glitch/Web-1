@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { BadgeCheck, FileCheck2, Fingerprint, PackageCheck, ShieldCheck, Star } from "lucide-react";
+import { BadgeCheck, FileCheck2, Fingerprint, PackageCheck, ShieldCheck } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/reveal";
 import { REVIEWS } from "@/lib/data/catalog";
+import { ReviewSlider } from "@/components/reviews/review-slider";
 import { COMPANY } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -84,24 +85,8 @@ export default function TrustPage() {
         <p className="mt-2 text-[13px] text-ivory/40">
           Reviews are published only after we match them to a completed order reference.
         </p>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {REVIEWS.map((review) => (
-            <div key={review.id} className="surface flex flex-col p-6">
-              <div className="flex gap-0.5">
-                {Array.from({ length: review.rating }).map((_, index) => (
-                  <Star key={index} className="size-3.5 fill-champagne text-champagne" />
-                ))}
-              </div>
-              <h3 className="mt-3 text-[14px] font-medium text-ivory">{review.title}</h3>
-              <p className="mt-2 flex-1 text-[12.5px] leading-relaxed text-ivory/50">{review.body}</p>
-              <div className="mt-4 flex items-center justify-between border-t border-white/8 pt-3 text-[11px] text-ivory/35">
-                <span>{review.customerName} · {review.country}</span>
-                <span className="flex items-center gap-1 text-emerald-300/80">
-                  <BadgeCheck className="size-3" /> Verified
-                </span>
-              </div>
-            </div>
-          ))}
+        <div className="mt-6">
+          <ReviewSlider reviews={REVIEWS} perView={3} />
         </div>
       </section>
 

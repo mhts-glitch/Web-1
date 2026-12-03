@@ -61,6 +61,7 @@ export async function createReview(data: ReviewInput) {
       body: data.body,
       product_name: data.productName ?? null,
       order_reference: data.orderReference ?? null,
+      email: data.email || null,
       verified: false,
       status: "pending"
     })
@@ -68,6 +69,31 @@ export async function createReview(data: ReviewInput) {
     .single();
   if (error) throw new Error(error.message);
   return row;
+}
+
+/** Every review submitted against a given order reference. */
+export async function getReviewsByReference(reference: string) {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return [];
+  const { data } = await admin
+    .from("reviews")
+    .select("id, rating, title, body, status, verified, created_at, product_name")
+    .ilike("order_reference", reference.trim())
+    .order("created_at", { ascending: false });
+  return data ?? [];
+}
+
+/** Published reviews for the public wall, newest first. */
+export async function listPublishedReviews(limit = 200) {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return [];
+  const { data } = await admin
+    .from("reviews")
+    .select("*")
+    .eq("status", "published")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return data ?? [];
 }
 
 export async function listPendingReviews() {
@@ -86,6 +112,16 @@ export async function approveReview(id: string, verified: boolean) {
   const admin = getSupabaseAdminClient();
   if (!admin) return;
   const { error } = await admin.from("reviews").update({ status: "published", verified }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/** Reject a review, or take a previously published one down. */
+export async function setReviewStatus(id: string, status: "pending" | "published" | "rejected", verified?: boolean) {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return;
+  const patch: Record<string, unknown> = { status };
+  if (typeof verified === "boolean") patch.verified = verified;
+  const { error } = await admin.from("reviews").update(patch).eq("id", id);
   if (error) throw new Error(error.message);
 }
 

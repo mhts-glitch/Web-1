@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Minus, Plus, ShieldCheck } from "lucide-react";
+import { Check, Gift, Minus, Plus, ShieldCheck, Truck } from "lucide-react";
 import type { CatalogProduct, Condition, ProductVariant, PurchaseType } from "@/lib/types";
 import { useRegion } from "@/store/region";
 import { useCartStore } from "@/store/cart";
@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics-client";
+import { LOGISTICS } from "@/lib/constants";
+import { buildProductEnquiryMessage } from "@/lib/whatsapp";
+import { ContactChannels } from "@/components/checkout/contact-channels";
 
 export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
   const { currency, price, convert, country, city } = useRegion();
@@ -268,9 +271,37 @@ export function ProductPurchasePanel({ product }: { product: CatalogProduct }) {
           <ShieldCheck className="size-3.5 text-champagne" /> IMEI verified · warranty certificate included
         </p>
         <p className="flex items-center gap-2">
+          <Truck className="size-3.5 text-champagne" />
+          {LOGISTICS.freeDelivery ? "Free" : ""} delivery via {LOGISTICS.courierLabel}
+        </p>
+        <p className="flex items-center gap-2">
+          <Gift className="size-3.5 text-champagne" /> {LOGISTICS.giftsLabel}
+        </p>
+        <p className="flex flex-wrap items-center gap-2">
           <Badge variant="muted">{country.flag} {country.name}</Badge>
           {country.deliveryEta} · {city || country.cities[0] || "worldwide"}
         </p>
+      </div>
+
+      <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
+        <p className="text-[12px] text-ivory/60">Prefer to talk to someone first?</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-ivory/35">
+          Message us with this exact configuration — we reply with availability and payment details.
+        </p>
+        <ContactChannels
+          className="mt-4"
+          label="Ask about this device"
+          subject={`Enquiry — ${product.name}`}
+          message={buildProductEnquiryMessage({
+            productName: product.name,
+            storage,
+            color,
+            condition: condition === "brand-new" ? "Brand new" : "Certified pre-owned",
+            priceLocal: price(priceCents),
+            countryName: country.name,
+            city: city || country.cities[0] || undefined
+          })}
+        />
       </div>
     </div>
   );

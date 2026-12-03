@@ -89,7 +89,9 @@ export const reviewSchema = z.object({
   title: z.string().trim().min(3).max(90),
   body: z.string().trim().min(20).max(1200),
   productName: z.string().trim().max(90).optional(),
-  orderReference: z.string().trim().max(40).optional()
+  orderReference: z.string().trim().max(40).optional(),
+  email: z.string().trim().email().max(120).optional().or(z.literal("")),
+  city: z.string().trim().max(60).optional()
 });
 
 export const adminStatusSchema = z.object({

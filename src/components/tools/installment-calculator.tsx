@@ -4,15 +4,16 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Check, Loader2, MessageCircle } from "lucide-react";
+import { Check, Loader2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { CATALOG, getProductBySlug } from "@/lib/data/catalog";
 import { calculateInstallment, formatMoney } from "@/lib/currency";
 import { useRegion } from "@/store/region";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { COUNTRIES } from "@/lib/constants";
+import { COUNTRIES, LOGISTICS } from "@/lib/constants";
 import { buildInstallmentMessage, whatsappUrl } from "@/lib/whatsapp";
+import { ContactChannels } from "@/components/checkout/contact-channels";
 import { track } from "@/lib/analytics-client";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ export function InstallmentCalculator({ initialSlug }: { initialSlug?: string })
   const [months, setMonths] = useState(6);
   const [form, setForm] = useState({ fullName: "", phone: "", countryCode: country.code });
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ reference: string; whatsappUrl: string; monthly: string } | null>(null);
+  const [result, setResult] = useState<{ reference: string; whatsappUrl: string; message: string; monthly: string } | null>(null);
 
   const activeVariant = product.variants.find((variant) => variant.id === variantId) ?? product.variants[0]!;
   const plan = useMemo(
@@ -79,7 +80,12 @@ export function InstallmentCalculator({ initialSlug }: { initialSlug?: string })
         months,
         country: COUNTRIES.find((entry) => entry.code === form.countryCode)?.name ?? "Kenya"
       });
-      setResult({ reference: data.reference, whatsappUrl: whatsappUrl(message), monthly: data.monthlyFormatted ?? formatLocal(Math.round(monthlyLocal)) });
+      setResult({
+        reference: data.reference,
+        whatsappUrl: whatsappUrl(message),
+        message,
+        monthly: data.monthlyFormatted ?? formatLocal(Math.round(monthlyLocal))
+      });
       track({ name: "installment_submitted", productSlug: product.slug, valueUsdCents: activeVariant.priceUsdCents });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not submit. Please try WhatsApp.");
@@ -100,13 +106,19 @@ export function InstallmentCalculator({ initialSlug }: { initialSlug?: string })
           Your plan for the {product.name} is saved at {result.monthly} / month. Send it to our team to confirm eligibility,
           required documents, and reservation of the device.
         </p>
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button asChild variant="whatsapp" size="lg" className="flex-1">
-            <a href={result.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => track({ name: "whatsapp_open" })}>
-              <MessageCircle className="size-4" /> Send application
-            </a>
-          </Button>
-          <Button asChild variant="outline" size="lg" className="flex-1">
+        <div className="mt-6">
+          <ContactChannels
+            message={result.message}
+            subject={`Installment application ${result.reference} — MAHANDI`}
+            label="Send application"
+          />
+        </div>
+        <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-relaxed text-ivory/40">
+          <Truck className="mt-0.5 size-3.5 shrink-0 text-champagne" /> Free delivery via {LOGISTICS.courierLabel} ·{" "}
+          {LOGISTICS.giftsLabel} included.
+        </p>
+        <div className="mt-4">
+          <Button asChild variant="ghost" size="sm">
             <Link href={`/product/${product.slug}`}>Back to device</Link>
           </Button>
         </div>

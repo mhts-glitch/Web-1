@@ -2,15 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, Loader2, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { TRADE_IN_MODELS, getProductBySlug, getTradeInBaseValue } from "@/lib/data/catalog";
 import { estimateTradeIn, formatMoney } from "@/lib/currency";
 import { useRegion } from "@/store/region";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { COUNTRIES, COMPANY } from "@/lib/constants";
+import { COUNTRIES } from "@/lib/constants";
 import { buildTradeInMessage, whatsappUrl } from "@/lib/whatsapp";
+import { ContactChannels } from "@/components/checkout/contact-channels";
 import { track } from "@/lib/analytics-client";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,7 @@ export function TradeInWizard({ initialTarget }: { initialTarget?: string }) {
     min: number;
     max: number;
     whatsappUrl: string;
+    message: string;
   } | null>(null);
 
   const models = TRADE_IN_MODELS.filter((product) => product.brand === form.currentBrand);
@@ -105,7 +107,8 @@ export function TradeInWizard({ initialTarget }: { initialTarget?: string }) {
         reference: data.reference,
         min: data.estimateMinLocal ?? minLocal,
         max: data.estimateMaxLocal ?? maxLocal,
-        whatsappUrl: whatsappUrl(message)
+        whatsappUrl: whatsappUrl(message),
+        message
       });
       track({ name: "trade_in_submitted", productSlug: form.currentModel, valueUsdCents: estimate.minUsdCents });
     } catch (error) {
@@ -133,15 +136,12 @@ export function TradeInWizard({ initialTarget }: { initialTarget?: string }) {
             housing condition are re-verified.
           </p>
         </div>
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button asChild variant="whatsapp" size="lg" className="flex-1">
-            <a href={result.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => track({ name: "whatsapp_open" })}>
-              <MessageCircle className="size-4" /> Send to our team
-            </a>
-          </Button>
-          <Button asChild variant="outline" size="lg" className="flex-1">
-            <a href={COMPANY.callUrl}>Call to book inspection</a>
-          </Button>
+        <div className="mt-6">
+          <ContactChannels
+            message={result.message}
+            subject={`Trade-in ${result.reference} — MAHANDI`}
+            label="Send to our team"
+          />
         </div>
       </motion.div>
     );
