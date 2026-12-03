@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { DEFAULT_NEXT, safeNext } from "@/lib/auth-redirect";
+import { DEFAULT_NEXT, NEXT_COOKIE, nextFromCookie, safeNext } from "@/lib/auth-redirect";
 
 /**
  * Where every Supabase email link and OAuth redirect lands.
@@ -47,18 +47,26 @@ function describe(error: { code?: string | null; message?: string }): Failure {
   }
 }
 
+/** Every response clears the one-shot destination cookie. */
+function finish(response: NextResponse) {
+  response.cookies.set(NEXT_COOKIE, "", { path: "/", maxAge: 0, sameSite: "lax" });
+  return response;
+}
+
 function failureRedirect(origin: string, failure: Failure, next: string) {
   const url = new URL("/login", origin);
   url.searchParams.set("error", failure.code);
   url.searchParams.set("error_description", failure.message);
   if (next !== DEFAULT_NEXT) url.searchParams.set("next", next);
-  return NextResponse.redirect(url);
+  return finish(NextResponse.redirect(url));
 }
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const origin = url.origin;
-  const next = safeNext(url.searchParams.get("next"));
+  // The destination is remembered in a cookie when the flow starts; the query
+  // string is only a fallback for links that carry it themselves.
+  const next = safeNext(nextFromCookie(request.cookies.get(NEXT_COOKIE)?.value) ?? url.searchParams.get("next"));
 
   // Supabase reports OAuth problems (cancelled consent, disabled provider) on the query string.
   const providerError = url.searchParams.get("error");
@@ -93,7 +101,7 @@ export async function GET(request: NextRequest) {
     return failureRedirect(origin, { code: "invalid_link", message: "This link is not recognised. Please request a new one." }, next);
   }
 
-  // A recovery link must always end on the password form, whatever `next` says.
+  // A recovery link must always end on the password form, whatever was stored.
   const destination = type === "recovery" ? "/account/security" : next;
-  return NextResponse.redirect(new URL(destination, origin));
+  return finish(NextResponse.redirect(new URL(destination, origin)));
 }
