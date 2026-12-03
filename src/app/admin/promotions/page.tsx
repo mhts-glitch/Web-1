@@ -2,6 +2,8 @@ import { requireAdmin } from "@/lib/auth";
 import { getPromoConfigFresh } from "@/lib/repository/promotions";
 import { CATALOG } from "@/lib/data/catalog";
 import { PromotionsManager } from "@/components/admin/promotions-manager";
+import { BackgroundsManager } from "@/components/admin/backgrounds-manager";
+import { defaultBackgrounds } from "@/lib/backgrounds";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,7 @@ export default async function AdminPromotionsPage() {
         </div>
       ) : null}
       <PromotionsManager spinWheel={"spinWheel" in config ? config.spinWheel : undefined} promotions={config.promotions} tiers={config.bulkTiers} products={products} canManage={me.role === "admin"} />
+      <BackgroundsManager initial={("backgrounds" in config && config.backgrounds) || defaultBackgrounds()} canManage={me.role === "admin"} />
     </div>
   );
 }

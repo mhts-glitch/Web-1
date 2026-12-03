@@ -4,6 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
 import { usePromotions } from "@/store/promotions";
+import { activeSeasonalEffect, previewEffect } from "@/lib/backgrounds";
+import { useBackgrounds } from "@/components/backgrounds/use-backgrounds";
+import { Fireworks } from "@/components/backgrounds/fireworks";
+import { CircuitTraces } from "@/components/backgrounds/circuit-traces";
+import { ParallaxDepth } from "@/components/backgrounds/parallax-depth";
 
 /** Deterministic pseudo-random so flakes are stable between renders. */
 function seeded(index: number, salt: number) {
@@ -58,25 +63,51 @@ function FestiveSnow() {
 }
 
 /**
- * Site-wide living background: three slow aurora fields in the brand golds,
- * a faint grid that fades out from the top, film grain, and (on devices with
- * a fine pointer) a soft spotlight that follows the cursor.
+ * Site-wide living background, every layer switchable in the admin:
+ * - aurora fields plus two slow "silk" ribbons of champagne light
+ * - a cursor spotlight that reveals a fine gold grid (desktop only)
+ * - film grain and a breathing vignette
+ * - three parallax depth layers that move with scrolling
+ * - one seasonal effect at a time: gold snow, fireworks or circuit traces,
+ *   chosen by the admin schedule (or a festive sale / the tech pages)
  *
- * Pure CSS transforms on a fixed layer behind everything — no canvas, no
- * per-frame JavaScript except the throttled pointer variable — so it stays
- * smooth on mid-range phones. Reduced motion freezes it.
+ * Everything sits on a fixed layer behind the page. CSS layers only animate
+ * transforms and opacity; canvases pause in background tabs. Reduced motion
+ * freezes it all.
  */
 export function AmbientBackground() {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const { live } = usePromotions();
+  const settings = useBackgrounds();
   const pathname = usePathname();
-  const festive = !pathname.startsWith("/admin") && live.some((promotion) => promotion.theme === "festive");
+  const admin = pathname.startsWith("/admin");
+  const [preview, setPreview] = useState<ReturnType<typeof previewEffect>>(null);
+  const [now, setNow] = useState<Date | null>(null);
+  const [finePointer, setFinePointer] = useState(false);
 
   useEffect(() => {
-    if (reduce) return;
-    const fine = window.matchMedia("(pointer: fine)").matches;
-    if (!fine) return;
+    setPreview(previewEffect(window.location.search));
+    setFinePointer(window.matchMedia("(pointer: fine)").matches);
+    setNow(new Date());
+    // Re-check the schedule every minute so effects start and stop on time.
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [pathname]);
+
+  const seasonal = useMemo(() => {
+    if (!now || admin) return null;
+    if (preview === "none") return null;
+    if (preview) return preview;
+    return activeSeasonalEffect(settings, {
+      now,
+      festiveSaleLive: live.some((promotion) => promotion.theme === "festive"),
+      pathname
+    });
+  }, [admin, live, now, pathname, preview, settings]);
+
+  useEffect(() => {
+    if (reduce || !finePointer || !settings.spotlight) return;
     let frame = 0;
     const onMove = (event: PointerEvent) => {
       cancelAnimationFrame(frame);
@@ -90,17 +121,36 @@ export function AmbientBackground() {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
     };
-  }, [reduce]);
+  }, [reduce, finePointer, settings.spotlight]);
 
   return (
-    <div ref={ref} aria-hidden className="ambient-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div className="aurora aurora-a" />
-      <div className="aurora aurora-b" />
-      <div className="aurora aurora-c" />
+    <div ref={ref} aria-hidden data-seasonal={seasonal ?? undefined} className="ambient-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {settings.aurora ? (
+        <>
+          <div className="aurora aurora-a" />
+          <div className="aurora aurora-b" />
+          <div className="aurora aurora-c" />
+          <div className="silk silk-a" />
+          <div className="silk silk-b" />
+        </>
+      ) : null}
       <div className="ambient-grid" />
-      <div className="ambient-spot" />
-      <div className="ambient-grain" />
-      {festive && !reduce ? <FestiveSnow /> : null}
+      {settings.parallax && !reduce && !admin ? <ParallaxDepth /> : null}
+      {settings.spotlight && finePointer ? (
+        <>
+          <div className="ambient-spot" />
+          <div className="ambient-grid-reveal" />
+        </>
+      ) : null}
+      {!reduce && seasonal === "snow" ? <FestiveSnow /> : null}
+      {!reduce && seasonal === "fireworks" ? <Fireworks /> : null}
+      {seasonal === "circuit" ? <CircuitTraces dense={pathname !== "/"} /> : null}
+      {settings.grain ? (
+        <>
+          <div className="ambient-grain" />
+          <div className="ambient-vignette" />
+        </>
+      ) : null}
     </div>
   );
 }

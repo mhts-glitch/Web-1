@@ -9,6 +9,8 @@ import { ArrowRight, ShieldCheck, Truck } from "lucide-react";
 import { Marquee, SplitHeading } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { useRegion } from "@/store/region";
+import { LiquidGold } from "@/components/backgrounds/liquid-gold";
+import { useBackgrounds } from "@/components/backgrounds/use-backgrounds";
 
 const TICKER = [
   "Apple Authorised Grade Devices",
@@ -31,6 +33,7 @@ export function Hero() {
   const tiltX = useSpring(0, { stiffness: 70, damping: 18 });
   const tiltY = useSpring(0, { stiffness: 70, damping: 18 });
   const stageY = useTransform(scrollYProgress, [0, 1], ["0%", "12%"]);
+  const { heroLiquid } = useBackgrounds();
 
   return (
     <section
@@ -63,6 +66,17 @@ export function Hero() {
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/70 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/50" />
       </motion.div>
+
+      {/* Molten gold: under the headline on desktop, a sheen over the photo on phones */}
+      {heroLiquid ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-30 mix-blend-screen [mask-image:linear-gradient(to_bottom,#000_60%,transparent)] lg:opacity-60 lg:mix-blend-normal"
+        >
+          <LiquidGold />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-ink/75 via-ink/35 to-ink/10 lg:block" />
+        </div>
+      ) : null}
 
       {/* Desktop: the devices float on their own stage to the right of the headline */}
       <motion.div

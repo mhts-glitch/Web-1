@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth";
-import { deletePromotion, saveBulkTiers, savePromotion, saveSpinWheel } from "@/lib/repository/promotions";
+import { deletePromotion, saveBackgrounds, saveBulkTiers, savePromotion, saveSpinWheel } from "@/lib/repository/promotions";
+import { MAX_BACKGROUND_SLOTS, SEASONAL_EFFECTS } from "@/lib/backgrounds";
 import { MAX_BULK_PERCENT, MAX_PROMO_PERCENT, MAX_SPIN_PERCENT } from "@/lib/promotions";
 import { logAdminAction } from "@/lib/repository/users";
 
@@ -124,5 +125,44 @@ export async function saveSpinWheelAction(input: unknown) {
     return { ok: true as const, wheel };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Could not save the wheel" };
+  }
+}
+
+const backgroundsSchema = z.object({
+  aurora: z.boolean(),
+  spotlight: z.boolean(),
+  grain: z.boolean(),
+  parallax: z.boolean(),
+  lightSweep: z.boolean(),
+  heroLiquid: z.boolean(),
+  constellation: z.boolean(),
+  festiveSnow: z.boolean(),
+  circuitPages: z.boolean(),
+  schedule: z
+    .array(
+      z
+        .object({
+          id: z.string().trim().min(1).max(80),
+          effect: z.enum(SEASONAL_EFFECTS),
+          label: z.string().trim().max(60).default(""),
+          startsAt: z.string().refine((value) => Number.isFinite(Date.parse(value)), "Pick a start time"),
+          endsAt: z.string().refine((value) => Number.isFinite(Date.parse(value)), "Pick an end time")
+        })
+        .refine((slot) => Date.parse(slot.endsAt) > Date.parse(slot.startsAt), { message: "Each effect must end after it starts" })
+    )
+    .max(MAX_BACKGROUND_SLOTS, `At most ${MAX_BACKGROUND_SLOTS} scheduled effects`)
+});
+
+export async function saveBackgroundsAction(input: unknown) {
+  const actor = await requireOwner();
+  const parsed = backgroundsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Check the background settings" };
+  try {
+    const backgrounds = await saveBackgrounds(parsed.data, actor.id);
+    await logAdminAction(actor.id, "backgrounds.update", "store_settings", "backgrounds", { slots: backgrounds.schedule.length });
+    refresh();
+    return { ok: true as const, backgrounds };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Could not save the background settings" };
   }
 }

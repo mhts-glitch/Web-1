@@ -13,6 +13,7 @@ import { CATALOG, getFeaturedProducts, REVIEWS } from "@/lib/data/catalog";
 import { averageRating } from "@/lib/data/reviews";
 import { ReviewMarquee, AnimatedStars, CountUp } from "@/components/reviews/review-marquee";
 import { COMPANY, COUNTRIES } from "@/lib/constants";
+import { BrandConstellation } from "@/components/backgrounds/brand-constellation";
 
 const FRAMES = [
   {
@@ -140,42 +141,45 @@ export default function HomePage() {
       {/* Scroll sequence */}
       <ScrollSequence frames={FRAMES} />
 
-      {/* Brand rails */}
-      <section className="container-luxury py-20 sm:py-28">
-        <div className="grid gap-16 lg:grid-cols-2">
-          <div>
-            <SectionHeading
-              eyebrow="Apple"
-              title="iPhone, considered."
-              description="From the titanium Pro line to the compact SE — every iPhone variant we stock, with true Kenyan pricing."
-            />
-            <div className="mt-8 grid grid-cols-3 gap-3">
-              {appleLine.map((product, index) => (
-                <ProductCard key={product.id} product={product} index={index} />
-              ))}
+      {/* Brand rails, with a constellation that forms an iPhone, then a Galaxy */}
+      <section className="relative overflow-hidden">
+        <div className="container-luxury relative py-20 sm:py-28">
+          <BrandConstellation />
+          <div className="grid gap-16 lg:grid-cols-2">
+            <div>
+              <SectionHeading
+                eyebrow="Apple"
+                title="iPhone, considered."
+                description="From the titanium Pro line to the compact SE — every iPhone variant we stock, with true Kenyan pricing."
+              />
+              <div className="mt-8 grid grid-cols-3 gap-3">
+                {appleLine.map((product, index) => (
+                  <ProductCard key={product.id} product={product} index={index} />
+                ))}
+              </div>
+              <Button asChild variant="ghost" className="mt-5 px-0 text-champagne hover:bg-transparent">
+                <Link href="/iphone">
+                  All iPhone models <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
             </div>
-            <Button asChild variant="ghost" className="mt-5 px-0 text-champagne hover:bg-transparent">
-              <Link href="/iphone">
-                All iPhone models <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
-          </div>
-          <div>
-            <SectionHeading
-              eyebrow="Samsung"
-              title="Galaxy, expanded."
-              description="Ultra flagships, foldables, and the mid-range A-series — sourced and verified for regional networks."
-            />
-            <div className="mt-8 grid grid-cols-3 gap-3">
-              {samsungLine.map((product, index) => (
-                <ProductCard key={product.id} product={product} index={index} />
-              ))}
+            <div>
+              <SectionHeading
+                eyebrow="Samsung"
+                title="Galaxy, expanded."
+                description="Ultra flagships, foldables, and the mid-range A-series — sourced and verified for regional networks."
+              />
+              <div className="mt-8 grid grid-cols-3 gap-3">
+                {samsungLine.map((product, index) => (
+                  <ProductCard key={product.id} product={product} index={index} />
+                ))}
+              </div>
+              <Button asChild variant="ghost" className="mt-5 px-0 text-champagne hover:bg-transparent">
+                <Link href="/samsung">
+                  All Galaxy models <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
             </div>
-            <Button asChild variant="ghost" className="mt-5 px-0 text-champagne hover:bg-transparent">
-              <Link href="/samsung">
-                All Galaxy models <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
           </div>
         </div>
       </section>
