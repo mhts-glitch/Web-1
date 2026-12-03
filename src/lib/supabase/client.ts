@@ -1,14 +1,12 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { hasSupabasePublicConfig, SUPABASE_PUBLIC_KEY, SUPABASE_URL } from "@/lib/env";
 
 let client: ReturnType<typeof createBrowserClient> | null = null;
 
 export function getSupabaseBrowserClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  client ??= createBrowserClient(url, key);
+  if (!hasSupabasePublicConfig) return null;
+  client ??= createBrowserClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY);
   return client;
 }
 
-export const isSupabaseConfigured =
-  Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) && Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+export const isSupabaseConfigured = hasSupabasePublicConfig;

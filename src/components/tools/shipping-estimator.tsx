@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Calculator, Info } from "lucide-react";
-import { COUNTRIES } from "@/lib/constants";
+import { Calculator, Gift, Info, Truck } from "lucide-react";
+import { COUNTRIES, LOGISTICS, courierFor } from "@/lib/constants";
 import { useRegion } from "@/store/region";
 import { formatMoney } from "@/lib/currency";
 import { Label } from "@/components/ui/input";
@@ -111,12 +111,21 @@ export function ShippingEstimator() {
       <div className="surface p-6">
         <p className="text-[10.5px] uppercase tracking-[0.2em] text-ivory/35">Delivery to {country.name}</p>
         <p className="mt-3 display text-[clamp(1.5rem,2.6vw,2rem)]">{country.deliveryEta}</p>
+        <p className="mt-2 flex items-start gap-2 text-[12px] leading-relaxed text-ivory/50">
+          <Truck className="mt-0.5 size-3.5 shrink-0 text-champagne" />
+          Carried by {courierFor(country.code)} · dispatch before {LOGISTICS.dispatchCutoff} for same-day in Mombasa.
+        </p>
+        <p className="mt-2 flex items-start gap-2 text-[12px] leading-relaxed text-ivory/50">
+          <Gift className="mt-0.5 size-3.5 shrink-0 text-champagne" />
+          {LOGISTICS.giftsLabel} included free with every device.
+        </p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-ivory/45">
           Paying via {country.paymentMethods.map((method) => method.name).join(" or ")}. Our team confirms the recipient name and
           amount before any transfer.
         </p>
         <div className="mt-5 space-y-2 border-t border-white/8 pt-4 text-[11.5px] text-ivory/40">
-          <p>· Dispatch is same-day for confirmed orders before 3pm EAT.</p>
+          <p>· Same-day delivery in Mombasa for confirmed orders before {LOGISTICS.dispatchCutoff}.</p>
+          <p>· {LOGISTICS.trackingNote}</p>
           <p>· Every shipment includes a handover record matched to your MTS reference.</p>
           <p>· Mombasa pickup available during shop hours.</p>
         </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { ArrowRight, Check, Loader2, MessageCircle, Phone, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Gift, Loader2, ShieldCheck, Trash2, Truck } from "lucide-react";
 import { useCartStore } from "@/store/cart";
 import { useRegion } from "@/store/region";
 import { getVariantById } from "@/lib/data/catalog";
@@ -13,7 +13,8 @@ import { calculateInstallment, formatMoney } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { COUNTRIES } from "@/lib/constants";
+import { COUNTRIES, LOGISTICS, courierFor } from "@/lib/constants";
+import { ContactChannels } from "@/components/checkout/contact-channels";
 import { track } from "@/lib/analytics-client";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ type OrderResult = {
   totalUsdCents: number;
   currency: string;
   whatsappUrl: string;
+  whatsappText: string;
 };
 
 export function CheckoutFlow({ user }: { user: { fullName: string; email: string; phone: string | null } | null }) {
@@ -101,7 +103,8 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
         totalLocal: data.totalLocal ?? totalLocal,
         totalUsdCents: data.totalUsdCents ?? totalUsd,
         currency: data.currency ?? currency,
-        whatsappUrl: data.whatsappUrl ?? ""
+        whatsappUrl: data.whatsappUrl ?? "",
+        whatsappText: data.whatsappText ?? ""
       });
       setStage("reserved");
       track({ name: "order_created", valueUsdCents: data.totalUsdCents ?? totalUsd, metadata: { reference: data.reference } });
@@ -138,17 +141,27 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
             </div>
           </div>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Button asChild size="lg" variant="whatsapp" className="flex-1">
-              <a href={result.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => track({ name: "whatsapp_open" })}>
-                <MessageCircle className="size-4" /> Send on WhatsApp
-              </a>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="flex-1">
-              <a href="tel:+254713702027">
-                <Phone className="size-4" /> Call to confirm
-              </a>
-            </Button>
+          <div className="mt-6 grid gap-2 rounded-2xl border border-champagne/20 bg-champagne/[0.04] p-4 text-[12px] text-ivory/60">
+            <p className="flex items-start gap-2">
+              <Truck className="mt-0.5 size-3.5 shrink-0 text-champagne" />
+              {LOGISTICS.freeDelivery ? "Free express delivery" : "Express delivery"} via {LOGISTICS.courierLabel} ·{" "}
+              {country.deliveryEta}
+            </p>
+            <p className="flex items-start gap-2">
+              <Gift className="mt-0.5 size-3.5 shrink-0 text-champagne" />
+              {LOGISTICS.giftsLabel} — included free with this order.
+            </p>
+            {LOGISTICS.freeDelivery ? (
+              <p className="text-[11px] text-ivory/35">Offer applied automatically. No delivery charge was added to your total.</p>
+            ) : null}
+          </div>
+
+          <div className="mt-7">
+            <ContactChannels
+              message={result.whatsappText}
+              subject={`Order ${result.reference} — MAHANDI TECH SUPPLIERS`}
+              label="Send order on WhatsApp"
+            />
           </div>
 
           <div className="mt-6 flex flex-wrap gap-4 text-[12px] text-ivory/40">
@@ -288,7 +301,11 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
                 <div className="max-w-[45%] text-right text-[11.5px] leading-relaxed text-ivory/40">
                   {country.deliveryEta}
                   <br />
-                  {country.shippingUsdCents === 0 ? "Delivery included" : `Delivery ${price(country.shippingUsdCents)}`}
+                  {country.shippingUsdCents === 0 ? (
+                    <span className="text-emerald-300/80">Free delivery · {courierFor(country.code)}</span>
+                  ) : (
+                    `Delivery ${price(country.shippingUsdCents)}`
+                  )}
                 </div>
               </div>
             </div>
@@ -473,7 +490,10 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
               <Check className="size-3.5 text-champagne" /> {markupBps ? `Includes ${(markupBps / 100).toFixed(2)}% FX margin` : "No hidden FX margin"}
             </p>
             <p className="flex items-center gap-2">
-              <Check className="size-3.5 text-champagne" /> {country.deliveryEta}
+              <Truck className="size-3.5 text-champagne" /> {country.deliveryEta}
+            </p>
+            <p className="flex items-center gap-2">
+              <Gift className="size-3.5 text-champagne" /> {LOGISTICS.giftsLabel}
             </p>
           </div>
         </div>

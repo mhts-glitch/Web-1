@@ -10,7 +10,8 @@ import { AlertForm } from "@/components/product/alert-form";
 import { ProductViewTracker } from "@/components/analytics/product-view-tracker";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { COMPANY } from "@/lib/constants";
+import { COMPANY, LOGISTICS } from "@/lib/constants";
+import { OfferStrip } from "@/components/marketing/offer-strip";
 import { formatUsdCents } from "@/lib/currency";
 import { FALLBACK_RATES } from "@/lib/constants";
 
@@ -52,6 +53,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="pt-[68px]">
+      <OfferStrip />
       <ProductViewTracker slug={product.slug} name={product.name} valueUsdCents={lowest} />
       <div className="container-luxury pt-6">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11.5px] text-ivory/35">
@@ -129,9 +131,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   will guide the resolution — including replacement where applicable.
                 </AccordionItem>
                 <AccordionItem value="delivery" trigger="Delivery across East & Southern Africa">
-                  Mombasa same-day pickup and delivery. Kenya nationwide in 1–2 days. Uganda, Rwanda, Tanzania, Zambia, Zimbabwe
-                  and Malawi are coordinated cross-border with customs and landed-cost confirmation before payment. Worldwide
-                  delivery is quoted individually in USD.
+                  Same-day delivery across Mombasa for confirmed orders before {LOGISTICS.dispatchCutoff}, and 24–48 hours
+                  nationwide. Regional orders travel by {LOGISTICS.courierLabel} — typically 1–2 business days to Kampala, Dar es
+                  Salaam or Kigali and 2–4 to Lusaka, Harare or Lilongwe. Every shipment carries a courier tracking number,
+                  {` `}matched to your MTS reference. Delivery is free on every order while the current offer runs, and each device
+                  ships with a tempered glass screen protector and a protective back cover at no charge.
                 </AccordionItem>
                 <AccordionItem value="payment" trigger="How payment works">
                   <p>

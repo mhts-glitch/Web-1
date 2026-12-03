@@ -5,7 +5,8 @@ import { getSessionUser } from "@/lib/auth";
 import { getServerRegion } from "@/lib/region";
 import { getRateSettings } from "@/lib/rates";
 import { trackRateLimit } from "@/lib/rate-limit";
-import { buildOrderWhatsAppLink } from "@/lib/whatsapp";
+import { buildOrderMessage, whatsappUrl } from "@/lib/whatsapp";
+import { getCountry } from "@/lib/constants";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,20 @@ export async function POST(request: Request) {
       markupBps: rates.markupBps
     });
 
+    const whatsappText = buildOrderMessage({
+      reference: order.reference,
+      items,
+      totalLocal: order.totalLocal,
+      totalUsdCents: order.totalUsdCents,
+      currency: order.currency,
+      countryName: getCountry(order.countryCode).name,
+      city: order.city,
+      paymentMethod: order.paymentMethod,
+      purchaseType: order.purchaseType,
+      address: order.address,
+      notes: order.notes ?? undefined
+    });
+
     return NextResponse.json({
       ok: true,
       order: {
@@ -44,7 +59,8 @@ export async function POST(request: Request) {
         currency: order.currency,
         status: order.status
       },
-      whatsappUrl: buildOrderWhatsAppLink(order, items),
+      whatsappUrl: whatsappUrl(whatsappText),
+      whatsappText,
       callUrl: "tel:+254713702027"
     });
   } catch (error) {

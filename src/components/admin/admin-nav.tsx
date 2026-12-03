@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Settings2,
+  Star,
   ShoppingBag,
   Wallet
 } from "lucide-react";
@@ -21,6 +22,7 @@ const ITEMS = [
   { href: "/admin/trade-ins", label: "Trade-ins", icon: Wallet },
   { href: "/admin/installments", label: "Installments", icon: Calculator },
   { href: "/admin/messages", label: "Inbox", icon: MessageSquare },
+  { href: "/admin/reviews", label: "Reviews", icon: Star },
   { href: "/admin/media", label: "Media", icon: ImageIcon },
   { href: "/admin/settings", label: "Settings", icon: Settings2 }
 ];

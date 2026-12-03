@@ -12,8 +12,34 @@ export const COMPANY = {
   callUrl: "tel:+254713702027",
   emailUrl: "mailto:Mahanditechsuppliers@gmail.com",
   founded: "2018",
+  hours: "Mon–Sat, 08:00–19:00 EAT",
   mapUrl: "https://www.google.com/maps/search/?api=1&query=Mombasa%2C%2Kenya"
 } as const;
+
+/**
+ * Delivery and current promotional offers.
+ *
+ * The same-day promise is Mombasa-only; every other market moves through the
+ * two courier accounts we hold. Both facts are stated once here and rendered
+ * everywhere delivery is mentioned, so copy can never drift between pages.
+ */
+export const LOGISTICS = {
+  couriers: ["DHL Express", "FedEx Courier Services"],
+  courierLabel: "DHL Express or FedEx Courier Services",
+  dispatchCutoff: "15:00 EAT",
+  sameDayCities: ["Mombasa"],
+  /** Free items added to every order while the offer runs. */
+  gifts: ["Tempered glass screen protector", "Premium protective back cover"],
+  giftsLabel: "Free tempered glass screen protector + premium back cover",
+  freeDelivery: true,
+  offerNote: "Current offer: free express delivery, plus a screen protector and back cover included with every device.",
+  trackingNote: "Every parcel carries a DHL or FedEx tracking number, sent to you on WhatsApp with your MTS reference."
+} as const;
+
+export function courierFor(countryCode: string) {
+  // Kenya runs on both accounts depending on route; long-haul is DHL-first.
+  return countryCode === "KE" ? LOGISTICS.couriers[1] : LOGISTICS.couriers[0];
+}
 
 export const CURRENCY_META: Record<CurrencyCode, { symbol: string; decimals: number; label: string }> = {
   KES: { symbol: "KSh", decimals: 0, label: "Kenyan Shilling" },
@@ -52,9 +78,9 @@ export const COUNTRIES: Country[] = [
       payment("pickup", "Shop Pickup — Mombasa", "Inspect your device at our Mombasa shop and pay on collection."),
       payment("bank", "Bank Transfer", "Request verified bank details from our team. Never send money to unconfirmed accounts.")
     ],
-    deliveryEta: "Same day in Mombasa · 1–2 days nationwide",
+    deliveryEta: "Same-day delivery in Mombasa · 24–48h nationwide via DHL / FedEx",
     shippingUsdCents: 0,
-    customsNote: "Kenyan orders include local delivery or Mombasa pickup."
+    customsNote: "Same-day delivery across Mombasa, 24–48h nationwide. Free courier delivery on every order."
   },
   {
     code: "UG",
@@ -67,9 +93,9 @@ export const COUNTRIES: Country[] = [
       payment("mtn-ug", "MTN Mobile Money", "Our team will confirm the registered MTN merchant details on WhatsApp."),
       payment("airtel-ug", "Airtel Money", "Our team will confirm the registered Airtel merchant details on WhatsApp.")
     ],
-    deliveryEta: "3–5 business days to Kampala",
-    shippingUsdCents: 2800,
-    customsNote: "Cross-border delivery is coordinated from Mombasa; any destination clearance charges are confirmed before payment."
+    deliveryEta: "1–2 business days to Kampala via DHL Express",
+    shippingUsdCents: 0,
+    customsNote: "Cross-border delivery via DHL Express, coordinated from Mombasa; any destination clearance is confirmed before payment."
   },
   {
     code: "RW",
@@ -82,8 +108,8 @@ export const COUNTRIES: Country[] = [
       payment("mtn-rw", "MTN Mobile Money", "Our team will confirm the registered MTN merchant details on WhatsApp."),
       payment("airtel-rw", "Airtel Money", "Our team will confirm the registered Airtel merchant details on WhatsApp.")
     ],
-    deliveryEta: "4–6 business days to Kigali",
-    shippingUsdCents: 3500,
+    deliveryEta: "2–3 business days to Kigali via DHL Express",
+    shippingUsdCents: 0,
     customsNote: "Delivery and any applicable destination charges are confirmed before payment."
   },
   {
@@ -97,8 +123,8 @@ export const COUNTRIES: Country[] = [
       payment("mtn-zm", "MTN Mobile Money", "Our team will confirm the registered MTN collection details on WhatsApp."),
       payment("airtel-zm", "Airtel Money", "Our team will confirm the registered Airtel collection details on WhatsApp.")
     ],
-    deliveryEta: "5–8 business days to Lusaka",
-    shippingUsdCents: 4500,
+    deliveryEta: "2–4 business days to Lusaka via DHL Express",
+    shippingUsdCents: 0,
     customsNote: "Shipping and destination clearance are confirmed before payment."
   },
   {
@@ -112,8 +138,8 @@ export const COUNTRIES: Country[] = [
       payment("mukuru", "Mukuru", "Receive verified Mukuru recipient instructions directly from our team."),
       payment("western-union-zw", "Western Union", "Receive verified Western Union recipient instructions directly from our team.")
     ],
-    deliveryEta: "5–8 business days to Harare",
-    shippingUsdCents: 4500,
+    deliveryEta: "3–4 business days to Harare via DHL Express",
+    shippingUsdCents: 0,
     customsNote: "USD is used at checkout. ZiG is shown as an indicative reference only."
   },
   {
@@ -126,8 +152,8 @@ export const COUNTRIES: Country[] = [
     paymentMethods: [
       payment("western-union-mw", "Western Union", "Receive verified Western Union recipient instructions directly from our team.")
     ],
-    deliveryEta: "5–8 business days to Lilongwe",
-    shippingUsdCents: 4800,
+    deliveryEta: "3–5 business days to Lilongwe via DHL Express",
+    shippingUsdCents: 0,
     customsNote: "Shipping and destination clearance are confirmed before payment."
   },
   {
@@ -141,8 +167,8 @@ export const COUNTRIES: Country[] = [
       payment("tigo", "Tigo Pesa", "Our team will confirm the registered Tigo Pesa details on WhatsApp."),
       payment("vodacom", "Vodacom M-Pesa", "Our team will confirm the registered Vodacom M-Pesa details on WhatsApp.")
     ],
-    deliveryEta: "2–4 business days to Dar es Salaam",
-    shippingUsdCents: 2500,
+    deliveryEta: "1–2 business days to Dar es Salaam via DHL Express",
+    shippingUsdCents: 0,
     customsNote: "Delivery and any applicable destination charges are confirmed before payment."
   },
   {
@@ -156,8 +182,8 @@ export const COUNTRIES: Country[] = [
       payment("western-union-world", "Western Union", "Receive verified recipient instructions directly from our team."),
       payment("direct", "Direct Arrangement", "Speak with our team to agree a secure payment and delivery method.")
     ],
-    deliveryEta: "Quoted individually",
-    shippingUsdCents: 6500,
+    deliveryEta: "2–5 business days worldwide via DHL Express / FedEx",
+    shippingUsdCents: 0,
     customsNote: "International delivery, insurance, and clearance are quoted before payment."
   }
 ];

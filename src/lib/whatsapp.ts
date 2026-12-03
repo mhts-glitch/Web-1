@@ -1,4 +1,4 @@
-import { COMPANY, getCountry } from "./constants";
+import { COMPANY, LOGISTICS, getCountry } from "./constants";
 import { formatMoney } from "./currency";
 import type { CurrencyCode, OrderIntent, OrderItem, PurchaseType } from "./types";
 
@@ -6,9 +6,17 @@ export function whatsappUrl(message: string) {
   return `${COMPANY.whatsappBase}?text=${encodeURIComponent(message)}`;
 }
 
+/** Typed, pre-filled email so the same summary can go out over mail. */
+export function emailUrl(subject: string, body: string) {
+  return `mailto:${COMPANY.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 export function purchaseTypeLabel(type: PurchaseType) {
   return type === "full" ? "Full Payment" : type === "installment" ? "Installment" : "Trade-In";
 }
+
+const GIFTS_LINE = `🎁 Included free: ${LOGISTICS.gifts.join(" + ")}`;
+const DELIVERY_LINE = `🚚 Delivery: free express courier (${LOGISTICS.couriers.join(" / ")}) · same-day in Mombasa, 24–48h nationwide`;
 
 export function buildOrderMessage(input: {
   reference: string;
@@ -20,6 +28,8 @@ export function buildOrderMessage(input: {
   city: string;
   paymentMethod: string;
   purchaseType: PurchaseType;
+  address?: string;
+  notes?: string;
 }) {
   const devices = input.items
     .map(
@@ -39,10 +49,15 @@ export function buildOrderMessage(input: {
       { showCode: true }
     )} equiv.)`,
     `🌍 Country & City: ${input.countryName}, ${input.city}`,
+    input.address ? `📍 Delivery area: ${input.address}` : null,
     `💳 Preferred Payment Method: ${input.paymentMethod}`,
     `📦 Option: ${purchaseTypeLabel(input.purchaseType)}`,
+    DELIVERY_LINE,
+    GIFTS_LINE,
+    input.notes ? `📝 Notes: ${input.notes}` : null,
     "Please guide me on the payment details and delivery timeline."
-  ];
+  ].filter(Boolean);
+
   return lines.join("\n");
 }
 
@@ -83,9 +98,57 @@ export function buildInstallmentMessage(input: {
     `🗓️ Plan: ${input.months} months`,
     `📆 Estimated monthly payment: ${input.monthly}`,
     `🌍 Country: ${input.country}`,
+    DELIVERY_LINE,
+    GIFTS_LINE,
     "Please confirm eligibility, required documents, and reservation details."
   ].join("\n");
 }
+
+/** Short enquiry used by the product page when the visitor has not built a bag. */
+export function buildProductEnquiryMessage(input: {
+  productName: string;
+  storage?: string;
+  color?: string;
+  condition?: string;
+  priceLocal?: string;
+  countryName?: string;
+  city?: string;
+}) {
+  return [
+    `Hello MAHANDI TECH SUPPLIERS! 👋 I would like to order:`,
+    `📱 ${input.productName}${input.storage ? ` — ${input.storage}` : ""}${input.color ? `, ${input.color}` : ""}${
+      input.condition ? `, ${input.condition}` : ""
+    }`,
+    input.priceLocal ? `💰 Listed price: ${input.priceLocal}` : null,
+    input.countryName ? `🌍 Delivery to: ${input.countryName}${input.city ? `, ${input.city}` : ""}` : null,
+    DELIVERY_LINE,
+    GIFTS_LINE,
+    "Please confirm availability and send me the payment details."
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export const CUSTOM_MESSAGE = {
+  general: [
+    `Hello MAHANDI TECH SUPPLIERS! 👋`,
+    "I would like help choosing a device.",
+    "Please share available models, current prices, and delivery timelines."
+  ].join("\n"),
+  delivery: [
+    `Hello MAHANDI TECH SUPPLIERS! 👋`,
+    "I would like to confirm delivery to my location.",
+    DELIVERY_LINE,
+    GIFTS_LINE,
+    "Please confirm same-day or courier timing for my address."
+  ].join("\n"),
+  support: [
+    `Hello MAHANDI TECH SUPPLIERS! 👋`,
+    "I need help with an existing order.",
+    "My reference is #MTS-",
+    "Please advise on the next step."
+  ].join("\n")
+} as const;
 
 export function buildOrderWhatsAppLink(order: OrderIntent, items: OrderItem[]) {
   const country = getCountry(order.countryCode);
@@ -99,7 +162,9 @@ export function buildOrderWhatsAppLink(order: OrderIntent, items: OrderItem[]) {
       countryName: country.name,
       city: order.city,
       paymentMethod: order.paymentMethod,
-      purchaseType: order.purchaseType
+      purchaseType: order.purchaseType,
+      address: order.address,
+      notes: order.notes ?? undefined
     })
   );
 }

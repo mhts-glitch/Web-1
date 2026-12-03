@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CatalogBrowser } from "@/components/product/catalog-browser";
 import { PageHero } from "@/components/layout/page-hero";
+import { OfferStrip } from "@/components/marketing/offer-strip";
 import { CATALOG } from "@/lib/data/catalog";
 import type { Brand } from "@/lib/types";
 
@@ -26,6 +27,7 @@ export default async function ShopPage({
           title="Flagships, verified and delivered."
           description="Every device below is inspected in Mombasa, IMEI-verified, and priced transparently in your currency. Choose exact storage, finish, and condition."
         />
+        <OfferStrip />
       </div>
       <section className="container-luxury py-10">
         <CatalogBrowser products={CATALOG} initialBrand={initialBrand} initialQuery={q ?? ""} />

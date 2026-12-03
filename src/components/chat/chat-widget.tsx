@@ -29,6 +29,7 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -48,15 +49,22 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: [...messages, userMessage].map(({ role, content }) => ({ role, content })), threadId })
       });
-      const data = (await response.json()) as { reply?: string; threadId?: string; handoff?: boolean };
+      const data = (await response.json()) as {
+        reply?: string;
+        threadId?: string;
+        handoff?: boolean;
+        enabled?: boolean;
+        ok?: boolean;
+      };
       if (data.threadId) setThreadId(data.threadId);
+      if (data.enabled === false) setUnavailable(true);
       setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
           role: "assistant",
           content: data.reply ?? "I could not reach the assistant. Please tap WhatsApp and a specialist will help right away.",
-          handoff: data.handoff
+          handoff: data.handoff ?? data.enabled === false
         }
       ]);
     } catch {
@@ -155,7 +163,13 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
                   </div>
                 </div>
               ) : null}
-              {messages.length <= 1 ? (
+              {unavailable ? (
+                <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2.5 text-[11.5px] leading-relaxed text-amber-100/80">
+                  The live assistant is not switched on for this deployment yet. A specialist can answer right now on
+                  WhatsApp.
+                </div>
+              ) : null}
+              {messages.length <= 1 && !unavailable ? (
                 <div className="mt-2 grid gap-2">
                   {SUGGESTIONS.map((suggestion) => (
                     <button
@@ -181,6 +195,7 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
               <div className="flex items-end gap-2 rounded-2xl border border-white/12 bg-white/[0.04] p-2 pl-3.5">
                 <textarea
                   value={input}
+                  disabled={unavailable}
                   onChange={(event) => setInput(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey) {

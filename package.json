@@ -11,7 +11,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "verify:db": "node scripts/verify-migrations.mjs",
+    "db:seed": "node scripts/export-catalog-sql.mjs > supabase/migrations/0004_variants.sql",
+    "db:reviews": "node scripts/export-reviews-sql.mjs",
+    "media:render": "node scripts/generate-device-renders.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.113",
@@ -51,6 +55,7 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@playwright/test": "^1.57.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.1",

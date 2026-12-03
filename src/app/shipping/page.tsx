@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/layout/page-hero";
 import { ShippingEstimator } from "@/components/tools/shipping-estimator";
-import { COUNTRIES } from "@/lib/constants";
+import { OfferStrip } from "@/components/marketing/offer-strip";
+import { COUNTRIES, courierFor } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Shipping & landed cost",
@@ -15,8 +16,9 @@ export default function ShippingPage() {
       <PageHero
         eyebrow="Shipping"
         title="From Mombasa, to your door."
-        description="Landed cost is quoted before you pay: device value, delivery, and any destination clearance shown separately in your currency."
+        description="Same-day delivery in Mombasa, DHL Express and FedEx courier internationally, and landed cost quoted before you pay."
       />
+      <OfferStrip />
       <section className="container-luxury py-10">
         <ShippingEstimator />
       </section>
@@ -28,6 +30,7 @@ export default function ShippingPage() {
                 <th className="px-4 py-3 font-normal">Market</th>
                 <th className="px-4 py-3 font-normal">Currency</th>
                 <th className="px-4 py-3 font-normal">Delivery estimate</th>
+                <th className="px-4 py-3 font-normal">Courier</th>
                 <th className="px-4 py-3 font-normal">Notes</th>
               </tr>
             </thead>
@@ -40,6 +43,7 @@ export default function ShippingPage() {
                   </td>
                   <td className="px-4 py-3 text-ivory/45">{country.currency}</td>
                   <td className="px-4 py-3 text-ivory/55">{country.deliveryEta}</td>
+                  <td className="px-4 py-3 text-ivory/50">{courierFor(country.code)}</td>
                   <td className="px-4 py-3 text-ivory/35">{country.customsNote}</td>
                 </tr>
               ))}

@@ -1,7 +1,7 @@
 -- MAHANDI TECH SUPPLIERS — core schema
 -- Run with: supabase db push  (or paste into the Supabase SQL editor in order)
 
-create extension if not exists "pgcrypto";
+-- gen_random_uuid() ships in PostgreSQL 13+ core; no extension required.
 
 -- =========================================================
 -- Types

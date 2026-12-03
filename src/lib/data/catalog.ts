@@ -499,7 +499,9 @@ function createVariants(seed: ProductSeed): ProductVariant[] {
             .replace(/^(iphone|samsung-galaxy)-/, "")
             .replace(/[^a-z0-9]/g, "")
             .slice(0, 12)
-            .toUpperCase()}-${storage.replace("GB", "").replace("TB", "T")}-${colorIndex + 1}`,
+            .toUpperCase()}-${storage.replace("GB", "").replace("TB", "T")}-${colorIndex + 1}-${
+            condition === "brand-new" ? "N" : "C"
+          }`,
           storage,
           color: color.name,
           colorHex: color.hex,
@@ -569,38 +571,4 @@ export const TRADE_IN_MODELS = CATALOG.filter((product) =>
   )
 );
 
-export const REVIEWS = [
-  {
-    id: "review-1",
-    customerName: "Amina N.",
-    country: "Uganda",
-    rating: 5,
-    title: "Clear communication from Mombasa to Kampala",
-    body: "The team confirmed the exact iPhone, battery condition, and MTN payment steps before dispatch. My phone arrived safely and the reference number made follow-up easy.",
-    productName: "iPhone 15 Pro Max",
-    verified: true,
-    createdAt: "2026-09-18T10:00:00Z"
-  },
-  {
-    id: "review-2",
-    customerName: "Brian K.",
-    country: "Kenya",
-    rating: 5,
-    title: "Professional and transparent",
-    body: "I inspected my Samsung at the Mombasa shop. No pressure, clear warranty terms, and they helped move everything from my old phone.",
-    productName: "Galaxy S24 Ultra",
-    verified: true,
-    createdAt: "2026-10-02T12:30:00Z"
-  },
-  {
-    id: "review-3",
-    customerName: "Chipo M.",
-    country: "Zimbabwe",
-    rating: 5,
-    title: "The pro-forma invoice made everything easier",
-    body: "I knew the device specification, USD total, Mukuru steps, and delivery estimate before paying. The update at each stage was excellent.",
-    productName: "iPhone 14",
-    verified: true,
-    createdAt: "2026-10-21T08:15:00Z"
-  }
-] as const;
+export { SEED_REVIEWS as REVIEWS } from "./reviews";
