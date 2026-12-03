@@ -15,7 +15,8 @@ mentioned, so prices, checkout, the courier table, product pages, the terms, the
 summaries cannot drift apart. `src/lib/reviews.test.ts` fails the build if any seeded review or country contradicts it.
 
 **Operator guides:** [admin access & the AI concierge](docs/admin-and-chatbot.md) ·
-[email confirmation, Google sign-in & sign-up](docs/google-auth-setup.md).
+[email confirmation, Google sign-in & sign-up](docs/google-auth-setup.md) ·
+[domain, branded email & WhatsApp updates](docs/domain-email-whatsapp.md).
 
 ---
 
@@ -97,7 +98,7 @@ scripts/                   catalog SQL export, device render generator
 
 ### Country detection
 
-Manual selector (cookie) → Vercel `x-vercel-ip-country` → default Kenya → rest-of-world USD.
+Manual selector (cookie) → signed-in customer's profile country → Vercel `x-vercel-ip-country` (a country outside the seven markets → rest-of-world USD) → default Kenya when no IP country is available.
 No third-party IP lookup happens in the request path.
 
 | Market | Currency | Payments |

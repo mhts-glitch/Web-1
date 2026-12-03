@@ -3,9 +3,18 @@ import { ArrowUpRight, Percent, ShoppingBag, Wallet } from "lucide-react";
 import { getAdminMetrics } from "@/lib/repository/analytics";
 import { CountryChart, FunnelChart, RevenueChart } from "@/components/admin/metrics-charts";
 import { MEDIA_PENDING } from "@/lib/data/media";
+import { getPromoConfigFresh } from "@/lib/repository/promotions";
+import { listWhatsappSubscribers } from "@/lib/repository/users";
+import { livePromotions } from "@/lib/promotions";
 
-export default async function AdminOverviewPage() {
-  const metrics = await getAdminMetrics();
+export default async function AdminOverviewPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const [metrics, params, promoConfig, subscribers] = await Promise.all([
+    getAdminMetrics(),
+    searchParams,
+    getPromoConfigFresh().catch(() => ({ promotions: [], bulkTiers: [] })),
+    listWhatsappSubscribers().catch(() => [])
+  ]);
+  const live = livePromotions(promoConfig);
 
   const cards = [
     { label: "Net revenue (30d)", value: `$${metrics.totals.revenue30Usd.toLocaleString()}`, hint: "Paid, shipped, delivered", icon: Percent },
@@ -21,6 +30,32 @@ export default async function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
+      {params.error === "owner_only" ? (
+        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-4 text-[12.5px] text-amber-100/80">
+          That action is reserved for administrators. Staff accounts can view, but not change, offers, roles and the database.
+        </div>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Link href="/admin/promotions" className="surface group p-4 transition-colors hover:border-champagne/30">
+          <p className="text-[10.5px] uppercase tracking-[0.18em] text-ivory/35">Live offers</p>
+          <p className="mt-2 text-[15px] text-ivory">
+            {live.length ? live.map((promotion) => `${promotion.title} (-${promotion.discountPercent}%)`).join(" · ") : "None running"}
+          </p>
+          <p className="mt-1 text-[11px] text-champagne-light group-hover:underline">Manage offers →</p>
+        </Link>
+        <Link href="/admin/broadcasts" className="surface group p-4 transition-colors hover:border-champagne/30">
+          <p className="text-[10.5px] uppercase tracking-[0.18em] text-ivory/35">WhatsApp subscribers</p>
+          <p className="mt-2 text-[22px] font-medium text-ivory">{subscribers.length}</p>
+          <p className="mt-1 text-[11px] text-champagne-light group-hover:underline">Send an update →</p>
+        </Link>
+        <Link href="/admin/traffic" className="surface group p-4 transition-colors hover:border-champagne/30">
+          <p className="text-[10.5px] uppercase tracking-[0.18em] text-ivory/35">Visitors</p>
+          <p className="mt-2 text-[15px] text-ivory">Live traffic, pages, countries & devices</p>
+          <p className="mt-1 text-[11px] text-champagne-light group-hover:underline">Open traffic →</p>
+        </Link>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
           <div key={card.label} className="surface p-5">

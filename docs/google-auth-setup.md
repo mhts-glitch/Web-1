@@ -16,7 +16,7 @@ Throughout, `<project-ref>` is the first part of your Supabase URL
 (`https://<project-ref>.supabase.co`). Find it in Supabase → **Project Settings → General**, or in
 Vercel → **Settings → Environment Variables** as `SUPABASE_PROJECT_REF`.
 
-The live domain used below is `https://web1-mhts1.vercel.app`. When `mahanditech.com` is attached to
+The live domain used below is `https://web1-mhts1.vercel.app`. When `mahanditech.co.ke` is attached to
 the project, add it everywhere the Vercel domain appears.
 
 ---
@@ -59,8 +59,8 @@ On the same page, under **Redirect URLs**, add each line below (use **Add URL** 
 https://web1-mhts1.vercel.app/auth/callback
 https://web1-*-mhts1.vercel.app/auth/callback
 http://localhost:3000/auth/callback
-https://mahanditech.com/auth/callback
-https://www.mahanditech.com/auth/callback
+https://mahanditech.co.ke/auth/callback
+https://www.mahanditech.co.ke/auth/callback
 ```
 
 - Line 1 is the production callback. This is the one that matters.
@@ -171,7 +171,7 @@ Supabase links the Google identity to it.
    - **Application home page**: `https://web1-mhts1.vercel.app`
    - **Privacy policy link**: `https://web1-mhts1.vercel.app/privacy` (or the page you use)
    - **Terms of service link**: `https://web1-mhts1.vercel.app/terms`
-   - **Authorized domains**: add `vercel.app` and `mahanditech.com`
+   - **Authorized domains**: add `vercel.app` and `mahanditech.co.ke`
    - **Developer contact information**: `Mahanditechsuppliers@gmail.com`
 4. **Save and continue**.
 5. **Scopes**: the defaults (`openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`) are
@@ -190,8 +190,8 @@ Supabase links the Google identity to it.
 
    ```
    https://web1-mhts1.vercel.app
-   https://mahanditech.com
-   https://www.mahanditech.com
+   https://mahanditech.co.ke
+   https://www.mahanditech.co.ke
    http://localhost:3000
    ```
 

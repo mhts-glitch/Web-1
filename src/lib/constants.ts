@@ -13,7 +13,7 @@ export const COMPANY = {
   emailUrl: "mailto:Mahanditechsuppliers@gmail.com",
   founded: "2018",
   hours: "Mon–Sat, 08:00–19:00 EAT",
-  mapUrl: "https://www.google.com/maps/search/?api=1&query=Mombasa%2C%2Kenya"
+  mapUrl: "https://www.google.com/maps/search/?api=1&query=Mombasa%2C%20Kenya"
 } as const;
 
 /**

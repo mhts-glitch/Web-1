@@ -16,7 +16,9 @@ const ALLOWED = new Set([
   "chat_opened",
   "alert_created",
   "review_submitted",
-  "compare_view"
+  "compare_view",
+  "promo_view",
+  "promo_click"
 ]);
 
 export async function POST(request: Request) {
@@ -33,6 +35,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
     const region = await getServerRegion();
+    const city = request.headers.get("x-vercel-ip-city");
+    const safeMeta: Record<string, unknown> = {};
+    if (body.metadata && typeof body.metadata === "object") {
+      for (const [key, value] of Object.entries(body.metadata).slice(0, 12)) {
+        if (typeof value === "string") safeMeta[key] = value.slice(0, 120);
+        else if (typeof value === "number" || typeof value === "boolean") safeMeta[key] = value;
+      }
+    }
+    if (city) {
+      try {
+        safeMeta.city = decodeURIComponent(city).slice(0, 60);
+      } catch {
+        safeMeta.city = city.slice(0, 60);
+      }
+    }
+    if (region.ipCountry) safeMeta.ipCountry = region.ipCountry;
     await recordEvent({
       name: body.name,
       path: (body.path ?? "/").slice(0, 200),
@@ -41,7 +59,7 @@ export async function POST(request: Request) {
       currency: region.currency,
       productSlug: body.productSlug?.slice(0, 120),
       valueUsdCents: Number.isFinite(body.valueUsdCents) ? body.valueUsdCents : undefined,
-      metadata: typeof body.metadata === "object" ? body.metadata : undefined
+      metadata: safeMeta
     });
     return NextResponse.json({ ok: true });
   } catch {

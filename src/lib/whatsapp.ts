@@ -30,6 +30,8 @@ export function buildOrderMessage(input: {
   purchaseType: PurchaseType;
   address?: string;
   notes?: string;
+  /** Pre-formatted savings line, e.g. "KSh 12,000 KES (December Festive Sale -30%)". */
+  savings?: string;
 }) {
   const devices = input.items
     .map(
@@ -49,6 +51,7 @@ export function buildOrderMessage(input: {
       { showCode: true }
     )} equiv.)`,
     `🌍 Country & City: ${input.countryName}, ${input.city}`,
+    input.savings ? `🎉 Discount applied: ${input.savings}` : null,
     input.address ? `📍 Delivery area: ${input.address}` : null,
     `💳 Preferred Payment Method: ${input.paymentMethod}`,
     `📦 Option: ${purchaseTypeLabel(input.purchaseType)}`,

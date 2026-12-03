@@ -13,6 +13,8 @@ import type {
 } from "../types";
 import type { CreateOrderInput } from "../validation";
 import { memory } from "./memory";
+import { discountCart, EMPTY_PROMO_CONFIG, type PersonalBonus, type PromoConfig } from "../promotions";
+import type { OrderDiscountDetails } from "../types";
 
 export type PricedLine = {
   item: CartLineItem;
@@ -23,7 +25,11 @@ export type PricedLine = {
   color: string;
   condition: string;
   sku: string;
+  /** Catalogue price before any promotion. */
+  listUnitUsdCents: number;
+  /** Price after the best live promotion (bulk discount is order-level). */
   unitUsdCents: number;
+  promotion: { id: string; title: string; percent: number } | null;
   unitLocal: number;
   lineUsdCents: number;
   lineLocal: number;
@@ -64,28 +70,43 @@ export function priceCart(input: {
   unitsPerUsd: number;
   markupBps: number;
   shippingUsdCents: number;
+  promoConfig?: PromoConfig;
+  now?: Date;
+  bonus?: PersonalBonus | null;
 }) {
   const lines: PricedLine[] = [];
-  let subtotalUsdCents = 0;
   let tradeInCreditUsdCents = 0;
   const toLocalAmount = (cents: number) =>
     Math.round((cents / 100) * input.unitsPerUsd * (1 + input.markupBps / 10_000) * 100) / 100;
 
-  for (const item of input.items) {
+  const resolved = input.items.map((item) => {
     const found = getVariantById(item.variantId);
     if (!found) throw new Error(`Variant ${item.variantId} is no longer available`);
-    const { product, variant } = found;
-    const quantity = Math.min(Math.max(item.quantity, 1), 5);
-    const unitUsdCents = variant.priceUsdCents;
-    const lineUsdCents = unitUsdCents * quantity;
+    return { item: { ...item, quantity: Math.min(Math.max(item.quantity, 1), 5) }, ...found };
+  });
+
+  const discounted = discountCart(
+    resolved.map(({ item, product, variant }) => ({
+      slug: product.slug,
+      brand: product.brand,
+      listUnitUsdCents: variant.priceUsdCents,
+      quantity: item.quantity
+    })),
+    input.promoConfig ?? EMPTY_PROMO_CONFIG,
+    input.now,
+    input.bonus
+  );
+
+  resolved.forEach(({ item, product, variant }, index) => {
+    const priced = discounted.lines[index]!;
+    const unitUsdCents = priced.unitUsdCents;
+    const lineUsdCents = unitUsdCents * item.quantity;
     const credit =
       item.purchaseType === "trade-in" ? Math.max(0, item.tradeIn?.estimatedCreditUsdCents ?? 0) : 0;
-
-    subtotalUsdCents += lineUsdCents;
     tradeInCreditUsdCents += credit;
 
     lines.push({
-      item: { ...item, quantity },
+      item,
       productName: product.name,
       brand: product.brand,
       image: product.image,
@@ -93,30 +114,61 @@ export function priceCart(input: {
       color: variant.color,
       condition: variant.condition,
       sku: variant.sku,
+      listUnitUsdCents: variant.priceUsdCents,
       unitUsdCents,
+      promotion: priced.promotion
+        ? { id: priced.promotion.id, title: priced.promotion.title, percent: priced.promotion.discountPercent }
+        : null,
       unitLocal: toLocalAmount(unitUsdCents),
       lineUsdCents,
       lineLocal: toLocalAmount(lineUsdCents),
       tradeInCreditUsdCents: credit
     });
-  }
+  });
 
+  // Subtotal is what the devices cost after promotions and the bulk tier.
+  const subtotalUsdCents = discounted.discountedSubtotalUsdCents;
+  const discountUsdCents = discounted.promoSavingsUsdCents + discounted.bulkDiscountUsdCents + discounted.bonusDiscountUsdCents;
   const netUsdCents = Math.max(0, subtotalUsdCents - tradeInCreditUsdCents);
   const totalUsdCents = netUsdCents + input.shippingUsdCents;
   const toLocal = toLocalAmount;
 
+  const promotions = new Map<string, { id: string; title: string; percent: number }>();
+  for (const line of lines) if (line.promotion) promotions.set(line.promotion.id, line.promotion);
+  const discountDetails: OrderDiscountDetails | null =
+    discountUsdCents > 0
+      ? {
+          listSubtotalUsdCents: discounted.listSubtotalUsdCents,
+          promoSavingsUsdCents: discounted.promoSavingsUsdCents,
+          bulkPercent: discounted.bulkTier?.percent ?? null,
+          bulkDiscountUsdCents: discounted.bulkDiscountUsdCents,
+          bonusPercent: discounted.bonusPercent || null,
+          bonusDiscountUsdCents: discounted.bonusDiscountUsdCents,
+          promotions: Array.from(promotions.values())
+        }
+      : null;
+
   return {
     lines,
+    listSubtotalUsdCents: discounted.listSubtotalUsdCents,
     subtotalUsdCents,
+    discountUsdCents,
+    discountDetails,
+    promoSavingsUsdCents: discounted.promoSavingsUsdCents,
+    bulkTier: discounted.bulkTier,
+    bulkDiscountUsdCents: discounted.bulkDiscountUsdCents,
+    bonusPercent: discounted.bonusPercent,
+    bonusDiscountUsdCents: discounted.bonusDiscountUsdCents,
+    nextTier: discounted.nextTier,
     tradeInCreditUsdCents,
     shippingUsdCents: input.shippingUsdCents,
     totalUsdCents,
     subtotalLocal: toLocal(subtotalUsdCents),
+    discountLocal: toLocal(discountUsdCents),
     totalLocal: toLocal(totalUsdCents),
     tradeInCreditLocal: toLocal(tradeInCreditUsdCents)
   };
 }
-
 
 function buildOrderItems(orderId: string, lines: PricedLine[]): OrderItem[] {
   return lines.map((line, index) => ({
@@ -136,8 +188,12 @@ function buildOrderItems(orderId: string, lines: PricedLine[]): OrderItem[] {
     unitPriceLocal: line.unitLocal,
     purchaseType: line.item.purchaseType,
     configuration:
-      line.item.installment || line.item.tradeIn
-        ? { installment: line.item.installment ?? null, tradeIn: line.item.tradeIn ?? null }
+      line.item.installment || line.item.tradeIn || line.promotion
+        ? {
+            installment: line.item.installment ?? null,
+            tradeIn: line.item.tradeIn ?? null,
+            ...(line.promotion ? { promotion: line.promotion, listUnitUsdCents: line.listUnitUsdCents } : {})
+          }
         : null
   }));
 }
@@ -148,6 +204,8 @@ export async function createOrderIntent(input: {
   currency: CurrencyCode;
   unitsPerUsd: number;
   markupBps: number;
+  promoConfig?: PromoConfig;
+  bonus?: PersonalBonus | null;
 }) {
   const country = getCountry(input.data.countryCode);
   const items: CartLineItem[] = input.data.items.map((item) => ({ ...item }));
@@ -156,7 +214,9 @@ export async function createOrderIntent(input: {
     currency: input.currency,
     unitsPerUsd: input.unitsPerUsd,
     markupBps: input.markupBps,
-    shippingUsdCents: country.shippingUsdCents
+    shippingUsdCents: country.shippingUsdCents,
+    promoConfig: input.promoConfig,
+    bonus: input.bonus
   });
 
   const now = new Date();
@@ -188,13 +248,15 @@ export async function createOrderIntent(input: {
     purchaseType,
     status: "pending-contact",
     notes: input.data.notes || null,
+    discountUsdCents: pricing.discountUsdCents,
+    discountDetails: pricing.discountDetails,
     createdAt: now.toISOString()
   };
   const orderItems = buildOrderItems(id, pricing.lines);
 
   const admin = getSupabaseAdminClient();
   if (admin) {
-    const { error: orderError } = await admin.from("order_intents").insert({
+    const baseRow: Record<string, unknown> = {
       id: order.id,
       reference: order.reference,
       user_id: order.userId,
@@ -214,7 +276,19 @@ export async function createOrderIntent(input: {
       purchase_type: order.purchaseType,
       status: order.status,
       notes: order.notes
-    });
+    };
+    // Discount columns arrive with migration 0008. Write them only when there is
+    // a discount, and fall back to the base row on a database that predates them.
+    let { error: orderError } = await admin
+      .from("order_intents")
+      .insert(
+        order.discountUsdCents
+          ? { ...baseRow, discount_usd_cents: order.discountUsdCents, discount_details: order.discountDetails }
+          : baseRow
+      );
+    if (orderError && order.discountUsdCents && /discount_(usd_cents|details)/.test(orderError.message ?? "")) {
+      ({ error: orderError } = await admin.from("order_intents").insert(baseRow));
+    }
     if (orderError) {
       throw new OrderPersistenceError(`Could not save order: ${orderError.message}`, {
         code: orderError.code,
@@ -362,6 +436,8 @@ function mapOrderRow(row: Record<string, unknown>): OrderIntent {
     finalPaidAmount: row.final_paid_amount != null ? Number(row.final_paid_amount) : null,
     finalPaidCurrency: (row.final_paid_currency as CurrencyCode | null) ?? null,
     reservationExpiresAt: (row.reservation_expires_at as string | null) ?? null,
+    discountUsdCents: row.discount_usd_cents != null ? Number(row.discount_usd_cents) : 0,
+    discountDetails: (row.discount_details as OrderDiscountDetails | null) ?? null,
     createdAt: String(row.created_at)
   };
 }
@@ -380,4 +456,47 @@ function mapOrderItemRow(row: Record<string, unknown>): OrderItem {
     purchaseType: row.purchase_type as PurchaseType,
     configuration: (row.configuration as Record<string, unknown> | null) ?? null
   };
+}
+export type RecentPurchase = { productName: string; productSlug: string; image: string; city: string; countryCode: string; createdAt: string };
+
+/**
+ * Real recent orders for the storefront's "just reserved" notices.
+ * Only the device, city and time are exposed — never a name or phone number —
+ * and cancelled orders are skipped. Returns [] when there is nothing recent.
+ */
+export async function listRecentPurchases(hours = 72, limit = 8): Promise<RecentPurchase[]> {
+  const since = new Date(Date.now() - hours * 3600_000).toISOString();
+  const toPurchase = (productId: string | null, city: string, countryCode: string, createdAt: string): RecentPurchase | null => {
+    const product = CATALOG.find((entry) => entry.id === productId);
+    if (!product) return null;
+    return { productName: product.name, productSlug: product.slug, image: product.image, city: city.trim().slice(0, 40), countryCode, createdAt };
+  };
+
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { data: orders, error } = await admin
+      .from("order_intents")
+      .select("id, city, country_code, created_at, status")
+      .gte("created_at", since)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error || !orders?.length) return [];
+    const ids = orders.map((order) => order.id as string);
+    const { data: items } = await admin.from("order_items").select("order_id, product_id").in("order_id", ids);
+    const firstItem = new Map<string, string>();
+    (items ?? []).forEach((item) => {
+      if (!firstItem.has(item.order_id as string)) firstItem.set(item.order_id as string, item.product_id as string);
+    });
+    return orders
+      .map((order) => toPurchase(firstItem.get(order.id as string) ?? null, String(order.city), String(order.country_code), String(order.created_at)))
+      .filter((entry): entry is RecentPurchase => entry !== null);
+  }
+
+  return Array.from(memory.orders.values())
+    .filter((order) => order.createdAt >= since && order.status !== "cancelled")
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .slice(0, limit)
+    .map((order) => toPurchase(memory.orderItems.get(order.id)?.[0]?.productId ?? null, order.city, order.countryCode, order.createdAt))
+    .filter((entry): entry is RecentPurchase => entry !== null);
 }

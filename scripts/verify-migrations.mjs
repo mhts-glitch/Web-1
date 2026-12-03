@@ -155,6 +155,53 @@ const profile = await db.query(
 if (profile.rows[0]?.full_name === "Amina" && profile.rows[0]?.role === "customer") pass("profile creation trigger");
 else fail("profile creation trigger", JSON.stringify(profile.rows));
 
+// Sign-up metadata: phone, country and WhatsApp consent reach the profile.
+await db.exec(`
+  insert into auth.users (id, email, raw_user_meta_data)
+  values ('22222222-2222-2222-2222-222222222222', 'wa@example.com',
+    '{"full_name":"Baraka","phone":"+254700000001","country_code":"ke","whatsapp_opt_in":true}'::jsonb);
+`);
+const waProfile = await db.query(
+  `select phone, country_code, whatsapp_opt_in from profiles where id = '22222222-2222-2222-2222-222222222222'`
+);
+const wa = waProfile.rows[0];
+if (wa?.phone === "+254700000001" && wa?.country_code === "KE" && wa?.whatsapp_opt_in === true) pass("sign-up phone + WhatsApp opt-in");
+else fail("sign-up phone + WhatsApp opt-in", JSON.stringify(waProfile.rows));
+
+// Privilege guard: a signed-in customer must not be able to promote themselves.
+await db.exec(`
+  create or replace function auth.uid() returns uuid language sql stable as $$ select '22222222-2222-2222-2222-222222222222'::uuid $$;
+`);
+try {
+  await db.exec(`update profiles set role = 'admin' where id = '22222222-2222-2222-2222-222222222222'`);
+  fail("role escalation blocked", "customer promoted themselves to admin");
+} catch {
+  pass("role escalation blocked");
+}
+try {
+  await db.exec(`update profiles set spin_percent = 70, spin_at = now(), spin_expires_at = now() + interval '30 days' where id = '22222222-2222-2222-2222-222222222222'`);
+  fail("spin bonus self-award blocked", "customer gave themselves a spin bonus");
+} catch {
+  pass("spin bonus self-award blocked");
+}
+try {
+  await db.exec(`update profiles set full_name = 'Baraka M' where id = '22222222-2222-2222-2222-222222222222'`);
+  pass("customer can still edit own name");
+} catch (error) {
+  fail("customer can still edit own name", String(error.message));
+}
+await db.exec(`
+  create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+`);
+
+const promos = await db.query(`select discount_percent::float as pct from promotions where id = 'december-festive'`);
+if (promos.rows[0]?.pct === 30) pass("December promotion seeded");
+else fail("December promotion seeded", JSON.stringify(promos.rows));
+
+const wheel = await db.query(`select value->'segments' as segments from store_settings where key = 'spin_wheel'`);
+if (Array.isArray(wheel.rows[0]?.segments) && wheel.rows[0].segments.length === 4) pass("spin wheel settings seeded");
+else fail("spin wheel settings seeded", JSON.stringify(wheel.rows));
+
 // Constraints: an invalid installment term must be rejected.
 try {
   await db.exec(`

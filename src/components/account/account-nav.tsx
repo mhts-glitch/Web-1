@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Heart, LogOut, MessageSquare, Package, ShieldCheck, User, Wallet } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useSignOut } from "@/components/layout/user-menu";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -17,14 +17,8 @@ const LINKS = [
 
 export function AccountNav() {
   const pathname = usePathname();
-  const router = useRouter();
 
-  async function signOut() {
-    const supabase = getSupabaseBrowserClient();
-    await supabase?.auth.signOut();
-    router.push("/");
-    router.refresh();
-  }
+  const { signOut } = useSignOut();
 
   return (
     <nav aria-label="Account" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">

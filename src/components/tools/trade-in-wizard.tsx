@@ -349,7 +349,7 @@ export function TradeInWizard({ initialTarget }: { initialTarget?: string }) {
         </div>
       </div>
 
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside className="lg:sticky lg:top-[calc(96px+var(--promo-h,0px))] lg:self-start">
         <div className="surface p-6">
           <p className="text-[10.5px] uppercase tracking-[0.22em] text-ivory/35">Live estimate</p>
           <p className="display mt-4 text-[clamp(1.7rem,3.4vw,2.3rem)] text-champagne-light">

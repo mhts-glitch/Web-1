@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The admin Database page reads the bundled migration files at runtime.
+  outputFileTracingIncludes: {
+    "/admin/database": ["./supabase/migrations/*.sql"]
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

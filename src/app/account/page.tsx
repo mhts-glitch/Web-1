@@ -6,14 +6,26 @@ import { ORDER_STATUS_LABELS } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
+import { WhatsappUpdatesCard } from "@/components/account/whatsapp-updates-card";
+import { SpinWheelLauncher } from "@/components/marketing/spin-wheel";
 
-export default async function AccountOverviewPage() {
+export default async function AccountOverviewPage({
+  searchParams
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
   const user = await requireUser();
   const orders = await listOrdersForUser(user.id).catch(() => []);
   const latest = orders.slice(0, 3);
 
   return (
     <div className="space-y-8">
+      {error === "forbidden" ? (
+        <div role="alert" className="rounded-2xl border border-amber-400/30 bg-amber-400/[0.07] p-4 text-[12.5px] text-amber-100/85">
+          The admin console is restricted to authorised administrator accounts. You are signed in as {user.email}.
+        </div>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-3">
         {[
           { label: "Order intents", value: orders.length, icon: Package, href: "/account/orders" },
@@ -27,6 +39,9 @@ export default async function AccountOverviewPage() {
           </Link>
         ))}
       </div>
+
+      <WhatsappUpdatesCard phone={user.phone ?? null} countryCode={user.countryCode ?? null} optIn={Boolean(user.whatsappOptIn)} />
+      <SpinWheelLauncher label="Subscriber reward: spin the wheel" />
 
       <div className="surface p-6">
         <div className="flex items-center justify-between">

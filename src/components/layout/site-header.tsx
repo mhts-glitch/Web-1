@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Heart, Menu, MessageCircle, Search, ShoppingBag, User, X } from "lucide-react";
+import { Heart, LayoutDashboard, LogOut, Menu, MessageCircle, Search, ShoppingBag, User, X } from "lucide-react";
+import { UserMenu, useSignOut, type HeaderUser } from "./user-menu";
 import { Logo } from "./logo";
 import { RegionSwitcher } from "./region-switcher";
 import { NAV_LINKS, COMPANY } from "@/lib/constants";
@@ -13,8 +14,10 @@ import { useCartStore } from "@/store/cart";
 import { useWishlistStore } from "@/store/wishlist";
 import { SearchOverlay } from "@/components/search/search-overlay";
 import { Button } from "@/components/ui/button";
+import { BAG_BUMP_EVENT } from "@/lib/motion-fx";
 
-export function SiteHeader({ user }: { user: { fullName: string; role: string } | null }) {
+export function SiteHeader({ user }: { user: HeaderUser | null }) {
+  const { signOut, busy: signingOut } = useSignOut();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -41,12 +44,18 @@ export function SiteHeader({ user }: { user: { fullName: string; role: string } 
   }, [menuOpen]);
 
   const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+  const [bagBump, setBagBump] = useState(0);
+  useEffect(() => {
+    const onBump = () => setBagBump((value) => value + 1);
+    window.addEventListener(BAG_BUMP_EVENT, onBump);
+    return () => window.removeEventListener(BAG_BUMP_EVENT, onBump);
+  }, []);
 
   return (
     <>
       <header
         className={cn(
-          "fixed inset-x-0 top-0 z-50 transition-all duration-500",
+          "fixed inset-x-0 top-[var(--promo-h,0px)] z-50 transition-all duration-500",
           scrolled ? "border-b border-white/10 bg-ink/85 backdrop-blur-2xl" : "bg-transparent"
         )}
       >
@@ -102,19 +111,32 @@ export function SiteHeader({ user }: { user: { fullName: string; role: string } 
                 </span>
               ) : null}
             </Link>
-            <Link
-              href={user ? "/account" : "/login"}
-              aria-label={user ? "Your account" : "Sign in"}
-              className="hidden size-9 place-items-center rounded-full text-ivory/70 transition-colors hover:bg-white/[0.06] hover:text-ivory sm:grid"
-            >
-              <User className="size-[18px]" />
-            </Link>
+            {user ? (
+              <UserMenu user={user} />
+            ) : (
+              <Link
+                href="/login"
+                aria-label="Sign in"
+                className="hidden size-9 place-items-center rounded-full text-ivory/70 transition-colors hover:bg-white/[0.06] hover:text-ivory sm:grid"
+              >
+                <User className="size-[18px]" />
+              </Link>
+            )}
             <Link
               href="/cart"
               aria-label={`Shopping bag, ${cartCount} items`}
               className="relative grid size-9 place-items-center rounded-full text-ivory/70 transition-colors hover:bg-white/[0.06] hover:text-ivory"
             >
-              <ShoppingBag className="size-[18px]" />
+              <motion.span
+                key={bagBump}
+                data-bag-target=""
+                initial={bagBump ? { scale: 1.45, rotate: -12 } : false}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 420, damping: 12 }}
+                className="grid place-items-center"
+              >
+                <ShoppingBag className="size-[18px]" />
+              </motion.span>
               {cartCount > 0 ? (
                 <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-champagne text-[9px] font-bold text-ink">
                   {cartCount}
@@ -185,6 +207,25 @@ export function SiteHeader({ user }: { user: { fullName: string; role: string } 
                     <Link href="/account/wishlist">Wishlist</Link>
                   </Button>
                 </div>
+                {user && (user.role === "admin" || user.role === "staff") ? (
+                  <Button asChild variant="outline" size="md">
+                    <Link href="/admin">
+                      <LayoutDashboard className="size-4 text-champagne" /> Admin console
+                    </Link>
+                  </Button>
+                ) : null}
+                {user ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="md"
+                    disabled={signingOut}
+                    onClick={() => void signOut()}
+                    className="text-red-300/90 hover:text-red-200"
+                  >
+                    <LogOut className="size-4" /> Sign out{user.fullName ? ` (${user.fullName.split(" ")[0]})` : ""}
+                  </Button>
+                ) : null}
               </div>
             </nav>
           </motion.div>

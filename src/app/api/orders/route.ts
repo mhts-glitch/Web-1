@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createOrderSchema } from "@/lib/validation";
 import { createOrderIntent } from "@/lib/repository/orders";
+import { getActiveBonus, markBonusUsed } from "@/lib/repository/spin";
+import { getPromoConfig } from "@/lib/repository/promotions";
+import { formatMoney } from "@/lib/currency";
 import { getSessionUser } from "@/lib/auth";
 import { getServerRegion } from "@/lib/region";
 import { getRateSettings } from "@/lib/rates";
@@ -25,7 +28,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const [region, rates, user] = await Promise.all([getServerRegion(), getRateSettings(), getSessionUser()]);
+  const [rates, user, promoConfig] = await Promise.all([getRateSettings(), getSessionUser(), getPromoConfig()]);
+  const region = await getServerRegion({ profileCountry: user?.countryCode });
+  const bonus = await getActiveBonus(user?.id).catch(() => null);
   const unitsPerUsd = rates.rates[region.currency] ?? 1;
 
   try {
@@ -34,8 +39,25 @@ export async function POST(request: Request) {
       userId: user?.id ?? null,
       currency: region.currency,
       unitsPerUsd,
-      markupBps: rates.markupBps
+      markupBps: rates.markupBps,
+      promoConfig,
+      bonus
     });
+    if (user && order.discountDetails?.bonusPercent) await markBonusUsed(user.id);
+
+    const details = order.discountDetails;
+    const toLocal = (cents: number) =>
+      Math.round((cents / 100) * order.unitsPerUsd * (1 + rates.markupBps / 10_000) * 100) / 100;
+    const savings =
+      details && order.discountUsdCents
+        ? `${formatMoney(toLocal(order.discountUsdCents), order.currency, { showCode: true })} (${[
+            ...details.promotions.map((promo) => `${promo.title} -${promo.percent}%`),
+            details.bulkPercent ? `bulk -${details.bulkPercent}%` : null,
+            details.bonusPercent ? `lucky spin -${details.bonusPercent}%` : null
+          ]
+            .filter(Boolean)
+            .join(" + ")})`
+        : undefined;
 
     const whatsappText = buildOrderMessage({
       reference: order.reference,
@@ -48,7 +70,8 @@ export async function POST(request: Request) {
       paymentMethod: order.paymentMethod,
       purchaseType: order.purchaseType,
       address: order.address,
-      notes: order.notes ?? undefined
+      notes: order.notes ?? undefined,
+      savings
     });
 
     return NextResponse.json({
@@ -58,7 +81,8 @@ export async function POST(request: Request) {
         totalLocal: order.totalLocal,
         totalUsdCents: order.totalUsdCents,
         currency: order.currency,
-        status: order.status
+        status: order.status,
+        discountUsdCents: order.discountUsdCents ?? 0
       },
       whatsappUrl: whatsappUrl(whatsappText),
       whatsappText,

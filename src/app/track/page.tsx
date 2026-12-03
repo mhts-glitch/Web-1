@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHero } from "@/components/layout/page-hero";
 import { getOrderByReference } from "@/lib/repository/orders";
 import { ORDER_STATUS_LABELS, COMPANY } from "@/lib/constants";
+import { OrderProgress } from "@/components/order/order-progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/currency";
@@ -13,7 +14,6 @@ export const metadata: Metadata = {
   description: "Follow your MAHANDI order intent from reservation to delivery using your MTS reference."
 };
 
-const STAGES = ["pending-contact", "awaiting-payment", "paid", "shipped", "delivered"] as const;
 
 export default async function TrackPage({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
   const { ref } = await searchParams;
@@ -63,29 +63,7 @@ export default async function TrackPage({ searchParams }: { searchParams: Promis
                 </Badge>
               </div>
 
-              <ol className="mt-6 space-y-4">
-                {STAGES.map((stage, index) => {
-                  const currentIndex = STAGES.indexOf(found.order.status as (typeof STAGES)[number]);
-                  const complete = currentIndex >= index;
-                  return (
-                    <li key={stage} className="flex items-start gap-3">
-                      <span
-                        className={`mt-0.5 grid size-5 place-items-center rounded-full border text-[9px] ${
-                          complete ? "border-champagne bg-champagne text-ink" : "border-white/20 text-ivory/30"
-                        }`}
-                      >
-                        {complete ? "✓" : index + 1}
-                      </span>
-                      <div>
-                        <p className={`text-[13px] ${complete ? "text-ivory" : "text-ivory/40"}`}>{ORDER_STATUS_LABELS[stage]}</p>
-                        {stage === found.order.status && found.order.trackingNote ? (
-                          <p className="mt-0.5 text-[11.5px] text-champagne/80">{found.order.trackingNote}</p>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+              <OrderProgress className="mt-6" status={found.order.status} note={found.order.trackingNote} />
 
               <div className="mt-6 space-y-2 border-t border-white/8 pt-4">
                 {found.items.map((item) => (

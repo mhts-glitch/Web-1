@@ -39,14 +39,37 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(redirect);
   }
 
-  if (user && path.startsWith("/admin")) {
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    const role = (profile as { role?: string } | null)?.role;
-    if (role !== "admin" && role !== "staff") {
+  if (user && needsAuth) {
+    const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    const row = profile as { role?: string; blocked?: boolean } | null;
+
+    // A blocked account is signed out everywhere it tries to use the site.
+    if (row?.blocked) {
+      await supabase.auth.signOut({ scope: "local" });
       const redirect = request.nextUrl.clone();
-      redirect.pathname = "/account";
-      redirect.searchParams.set("error", "forbidden");
-      return NextResponse.redirect(redirect);
+      redirect.pathname = "/login";
+      redirect.search = "";
+      redirect.searchParams.set("error", "blocked");
+      redirect.searchParams.set("error_description", "This account has been suspended. Contact us on WhatsApp if you think this is a mistake.");
+      const blockedResponse = NextResponse.redirect(redirect);
+      response.cookies.getAll().forEach((cookie) => blockedResponse.cookies.set(cookie));
+      return blockedResponse;
+    }
+
+    if (path.startsWith("/admin")) {
+      const allow = (process.env.ADMIN_EMAILS ?? "")
+        .split(/[,\s]+/)
+        .map((entry) => entry.trim().toLowerCase())
+        .filter(Boolean);
+      const roleOk = row?.role === "admin" || row?.role === "staff";
+      const emailOk = allow.length === 0 || allow.includes((user.email ?? "").toLowerCase());
+      if (!roleOk || !emailOk) {
+        const redirect = request.nextUrl.clone();
+        redirect.pathname = "/account";
+        redirect.search = "";
+        redirect.searchParams.set("error", "forbidden");
+        return NextResponse.redirect(redirect);
+      }
     }
   }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, Headset, MessageCircle, Sparkles, X } from "lucide-react";
 import { COMPANY } from "@/lib/constants";
@@ -30,6 +31,24 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
   const [busy, setBusy] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const pathname = usePathname();
+  // On phones the home hero's buttons fill the screen, so the launchers wait
+  // until the visitor scrolls past them instead of covering "Explore".
+  const [revealed, setRevealed] = useState(true);
+  useEffect(() => {
+    if (pathname !== "/") {
+      setRevealed(true);
+      return;
+    }
+    const update = () => setRevealed(window.innerWidth >= 1024 || window.scrollY > 360);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [pathname]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -91,7 +110,7 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
-            className="fixed inset-x-3 bottom-3 z-[75] flex max-h-[82vh] flex-col overflow-hidden rounded-[26px] border border-white/12 bg-graphite/97 shadow-luxury backdrop-blur-2xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:h-[600px] sm:w-[400px]"
+            className="fixed inset-x-3 bottom-3 z-[75] flex max-h-[82vh] flex-col overflow-hidden rounded-[26px] border border-white/12 bg-graphite/97 shadow-luxury backdrop-blur-2xl sm:inset-x-auto sm:bottom-[184px] sm:right-6 lg:bottom-24 sm:h-[600px] sm:w-[400px]"
             role="dialog"
             aria-label="MAHANDI assistant"
           >
@@ -224,16 +243,21 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
         ) : null}
       </AnimatePresence>
 
-      <div className="fixed bottom-4 right-4 z-[70] flex flex-col items-end gap-2.5 sm:bottom-6 sm:right-6">
+      <div
+        className={cn(
+          "fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 z-[70] flex flex-col items-end gap-2 transition-all duration-300 sm:right-4 lg:bottom-6 lg:right-6 lg:gap-2.5",
+          revealed || open ? "opacity-100" : "pointer-events-none translate-y-4 opacity-0"
+        )}
+      >
         <a
           href={COMPANY.whatsappBase}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => track({ name: "whatsapp_open" })}
           aria-label="Chat on WhatsApp"
-          className="grid size-12 place-items-center rounded-full bg-[#1fa855] text-white shadow-[0_16px_40px_-12px_rgba(31,168,85,0.8)] transition-transform hover:scale-105"
+          className="grid size-11 place-items-center rounded-full bg-[#1fa855] text-white shadow-[0_16px_40px_-12px_rgba(31,168,85,0.8)] transition-transform hover:scale-105 lg:size-12"
         >
-          <MessageCircle className="size-5" />
+          <MessageCircle className="size-[18px] lg:size-5" />
         </a>
         <button
           type="button"
@@ -243,10 +267,10 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
           }}
           aria-label={open ? "Close assistant" : "Open MAHANDI assistant"}
           aria-expanded={open}
-          className="group flex items-center gap-2 rounded-full border border-champagne/30 bg-graphite px-4 py-3 text-[12.5px] font-medium text-ivory shadow-luxury transition-colors hover:border-champagne/60"
+          className="group grid size-11 place-items-center rounded-full border border-champagne/30 bg-graphite text-[12.5px] font-medium text-ivory shadow-luxury transition-colors hover:border-champagne/60 lg:flex lg:size-auto lg:items-center lg:gap-2 lg:px-4 lg:py-3"
         >
           <Sparkles className="size-4 text-champagne" />
-          <span>Ask MAHANDI</span>
+          <span className="sr-only lg:not-sr-only">Ask MAHANDI</span>
         </button>
       </div>
     </>

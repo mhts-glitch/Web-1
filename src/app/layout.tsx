@@ -13,6 +13,15 @@ import { AnalyticsListener } from "@/components/analytics/analytics-listener";
 import { Toaster } from "sonner";
 import { COMPANY } from "@/lib/constants";
 import { siteOrigin } from "@/lib/utils";
+import { PromoProvider } from "@/store/promotions";
+import { getPromoConfig } from "@/lib/repository/promotions";
+import { livePromotions } from "@/lib/promotions";
+import { AnnouncementBar } from "@/components/marketing/announcement-bar";
+import { getActiveBonus } from "@/lib/repository/spin";
+import { InteractionLayer } from "@/components/layout/interaction-layer";
+import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
+import { SocialProof } from "@/components/marketing/social-proof";
+import { AmbientBackground } from "@/components/layout/ambient-background";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin()),
@@ -51,11 +60,21 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [region, rates, user] = await Promise.all([getServerRegion(), getRateSettings(), getSessionUser()]);
+  const [rates, user, promoConfig] = await Promise.all([getRateSettings(), getSessionUser(), getPromoConfig()]);
+  const hasBanner = livePromotions(promoConfig).some((promotion) => promotion.showBanner);
+  const bonus = user ? await getActiveBonus(user.id).catch(() => null) : null;
+  const region = await getServerRegion({ profileCountry: user?.countryCode });
 
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      style={{ "--promo-h": hasBanner ? "36px" : "0px" } as React.CSSProperties}
+      suppressHydrationWarning
+    >
       <body>
+        <PromoProvider config={promoConfig} bonus={bonus}>
+        <AmbientBackground />
         <RegionProvider
           initialCountry={region.country.code}
           initialCity={region.city}
@@ -69,10 +88,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           >
             Skip to content
           </a>
-          <SiteHeader user={user ? { fullName: user.fullName, role: user.role } : null} />
+          <AnnouncementBar />
+          <SiteHeader user={user ? { fullName: user.fullName, role: user.role, email: user.email } : null} />
           <main id="main">{children}</main>
           <SiteFooter />
+          <MobileTabBar signedIn={Boolean(user)} />
           <ChatWidget user={user ? { id: user.id, fullName: user.fullName } : null} />
+          <InteractionLayer />
+          <SocialProof />
           <AnalyticsListener />
           <Toaster
             theme="dark"
@@ -86,6 +109,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             }}
           />
         </RegionProvider>
+        </PromoProvider>
       </body>
     </html>
   );
