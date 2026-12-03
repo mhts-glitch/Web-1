@@ -26,10 +26,17 @@ the project, add it everywhere the Vercel domain appears.
 ### Why the link goes to the wrong place
 
 The confirmation link in the email is built by **Supabase**, not by this site. Supabase only sends
-the visitor back to a URL that is on its allow-list. If the requested URL is not on the list, it
-falls back to the project's **Site URL**, which is still `http://localhost:3000` on a new project —
-so the phone tries to open `localhost:3000`, which is the phone itself, and shows
-`ERR_CONNECTION_REFUSED`. The account was created correctly; only the return trip is broken.
+the visitor back to a URL that is on its allow-list (**Redirect URLs**). If the requested URL is not
+on the list, it does not raise an error — it silently falls back to the project's **Site URL**, which
+is still `http://localhost:3000` on a new project. The phone then tries to open `localhost:3000`,
+which is the phone itself, and shows `ERR_CONNECTION_REFUSED`. The account was created correctly;
+only the return trip is broken.
+
+There is a second trap: Supabase matches the allow-list against the **whole URL, query string
+included**. An entry of `https://<domain>/auth/callback` does **not** match
+`https://<domain>/auth/callback?next=/account`. This site therefore sends Supabase a callback URL
+with no query string at all and remembers the destination in a short-lived cookie, so the exact
+entries below work as written.
 
 ### Step 1.1 — Set the Site URL
 
@@ -60,6 +67,9 @@ https://www.mahanditech.com/auth/callback
 - Line 2 is a wildcard so preview deployments (`web1-git-<branch>-mhts1.vercel.app`) work too.
 - Line 3 is for local development with `npm run dev`.
 - Lines 4–5 only matter once the custom domain is attached; adding them now is harmless.
+
+Enter them exactly as shown — no `?next=`, no trailing slash. If you ever add a query string to an
+entry, Supabase will only honour redirects that carry that same query string.
 
 ### Step 1.3 — Make sure the production site is public
 
@@ -97,7 +107,7 @@ message instead of a blank page, but the fix is to send a link that works everyw
 3. Replace the button's link with:
 
    ```html
-   <a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=/account">
+   <a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup">
      Confirm your account
    </a>
    ```
@@ -109,12 +119,14 @@ message instead of a blank page, but the fix is to send a link that works everyw
 Open **Reset password** and use:
 
 ```html
-<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/account/security">
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery">
   Reset your password
 </a>
 ```
 
-A recovery link always ends on the password form, whatever `next` says.
+A recovery link always ends on the password form, whatever destination was stored. These links point
+straight at the site, so the Redirect URLs list is not involved; `{{ .SiteURL }}` resolves to the
+Site URL from Step 1.1.
 
 ### Step 2.3 — Other templates (only if you use them)
 
@@ -223,6 +235,7 @@ entered in Step 3.3.5.
 | "This link was opened in a different browser or device" | Default PKCE link opened elsewhere | Part 2 |
 | "This link has expired" | Link older than its lifetime (1 hour for recovery) | Request a new link |
 | "requested path is invalid" on the Supabase URL | The `redirect_to` is not allow-listed | Add the exact URL to Redirect URLs; wildcards must be `https://web1-*-mhts1.vercel.app/auth/callback` |
+| Link lands on the site root with `?code=…` and nothing happens | The allow-list entry has a query string that does not match the request | Remove the query string from the entry; the site sends `https://<domain>/auth/callback` with nothing after it |
 | "That email already has an account" | The address is already registered | Sign in, or use **Forgot password** |
 | Google button does nothing, toast says "not enabled" | Google provider is off in Supabase | Part 3, Step 3.4 |
 | Google shows "Error 400: redirect_uri_mismatch" | The redirect URI in Google Cloud is wrong | It must be `https://<project-ref>.supabase.co/auth/v1/callback`, nothing else |
@@ -233,9 +246,13 @@ entered in Step 3.3.5.
 
 ## What the code already does
 
+- The callback URL given to Supabase is always `https://<current-origin>/auth/callback`, with no
+  query string, so it matches the Redirect URLs entry exactly.
+- The destination (`next`) is stored in a ten-minute `SameSite=Lax` cookie when the flow starts, and
+  the cookie is cleared as soon as the callback answers.
 - `/auth/callback` accepts both link shapes (`?code=` and `?token_hash=…&type=…`), exchanges the
-  one-time token for a session, and forwards to `next`.
-- `next` is validated: it must be a path on this site. A link like
+  one-time token for a session, and forwards to the stored destination.
+- That destination is validated: it must be a path on this site. A link like
   `…/auth/callback?next=https://evil.example` is ignored and the visitor lands on `/account`.
 - Failures are turned into a readable message on `/login` instead of a blank page.
 - Password-recovery links always end on `/account/security`.

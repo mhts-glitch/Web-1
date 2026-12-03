@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { authCallbackUrl, safeNext } from "@/lib/auth-redirect";
+import { authCallbackUrl, rememberNext, safeNext } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 
@@ -16,16 +16,20 @@ type Mode = "login" | "register" | "forgot";
  * Sign-in, sign-up and password recovery.
  *
  * Every Supabase call that sends a link is given an absolute `/auth/callback`
- * URL on the current origin. Supabase only honours it when that exact origin
- * is listed under Authentication → URL Configuration → Redirect URLs; if it is
- * not, Supabase silently falls back to the project's Site URL (often still
- * http://localhost:3000) and the link dies with ERR_CONNECTION_REFUSED. See
- * docs/google-auth-setup.md.
+ * URL on the current origin, with no query string, because Supabase matches its
+ * Redirect URLs allow-list against the whole URL — `?next=` would make it miss
+ * and silently fall back to the project Site URL (often still
+ * http://localhost:3000, i.e. ERR_CONNECTION_REFUSED). The destination is
+ * remembered in a short-lived cookie instead. See docs/google-auth-setup.md.
  */
 export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const next = useMemo(() => safeNext(params.get("next")), [params]);
+  const callbackUrl = () => {
+    rememberNext(next, window.location.protocol === "https:");
+    return authCallbackUrl(window.location.origin);
+  };
   const notice = useMemo(() => {
     const description = params.get("error_description");
     if (description) return { tone: "error" as const, text: description };
@@ -56,7 +60,7 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
     try {
       if (mode === "forgot") {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: authCallbackUrl(window.location.origin, "/account/security")
+          redirectTo: callbackUrl()
         });
         if (error) throw error;
         setSent(true);
@@ -69,7 +73,7 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
           password,
           options: {
             data: { full_name: fullName },
-            emailRedirectTo: authCallbackUrl(window.location.origin, next)
+            emailRedirectTo: callbackUrl()
           }
         });
         if (error) throw error;
@@ -117,7 +121,7 @@ export function AuthForm({ mode, configured }: { mode: Mode; configured: boolean
     // origin not allow-listed) instead of leaving the button looking broken.
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: authCallbackUrl(window.location.origin, next), skipBrowserRedirect: true }
+      options: { redirectTo: callbackUrl(), skipBrowserRedirect: true }
     });
     if (error) {
       toast.error(error.message);
