@@ -1,0 +1,37 @@
+; ChartovixScalper - Recommended NY Session Gold (XAUUSD) M5 Preset
+; Load this file in MetaTrader 5 -> EA Properties -> Inputs -> Load
+InpStrategyMode=0
+InpMagicNumber=20260401
+InpTradeComment=ChartovixScalper_NY_Gold
+InpNewBarOnly=true
+InpRiskPercent=0.50
+InpMaxDailyLossPct=3.00
+InpMaxOpenPositions=2
+InpMaxSpreadPoints=35
+InpMaxConsecLosses=3
+InpCooldownMinutes=30
+InpUseSessionFilter=true
+InpSessionStartUTC=12
+InpSessionEndUTC=20
+InpAtrPeriod=14
+InpSlAtrMultiplier=1.5
+InpTpAtrMultiplier=2.2
+InpMinAtrPoints=50.0
+InpMaxAtrPoints=1200.0
+InpUseBreakEven=true
+InpBeTriggerAtr=1.0
+InpUseTrailingStop=true
+InpTrailStepAtr=0.8
+InpHtfTimeframe=15
+InpEmaFast=8
+InpEmaMid=13
+InpEmaSlow=21
+InpHtfEmaFast=50
+InpHtfEmaSlow=200
+InpRsiPeriod=14
+InpBbPeriod=20
+InpBbDeviation=2.0
+InpBreakoutLookback=12
+InpEnableDashboard=true
+InpDashboardUrl=http://127.0.0.1:8000
+InpSyncIntervalSec=5
