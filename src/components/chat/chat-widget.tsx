@@ -55,7 +55,7 @@ const GREETING: Message = {
   id: "greeting",
   role: "assistant",
   content:
-    "Welcome to MAHANDI. I can help you choose between iPhone and Galaxy, estimate installments, explain delivery to your country, or hand you to a specialist in Mombasa. What are you looking for?"
+    "Hi, I'm Amani, your MAHANDI concierge. I can help you choose between iPhone and Galaxy, estimate installments, explain delivery to your country, or hand you to a specialist in Mombasa. What are you looking for?"
 };
 
 export function ChatWidget({ user }: { user: { id: string; fullName: string } | null }) {
@@ -219,7 +219,7 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
     setLiveEnded(false);
     setMessages((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), role: "assistant", content: "Live chat ended. I'm back — ask me anything, or reconnect to the team anytime." }
+      { id: crypto.randomUUID(), role: "assistant", content: "Live chat ended. Amani here again: ask me anything, or reconnect to the team anytime." }
     ]);
     await fetch("/api/live-chat", {
       method: "POST",
@@ -325,7 +325,7 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
             className="fixed inset-x-3 bottom-3 z-[75] flex max-h-[82vh] flex-col overflow-hidden rounded-[26px] border border-white/12 bg-graphite shadow-luxury sm:inset-x-auto sm:bottom-[184px] sm:right-6 lg:bottom-24 sm:h-[600px] sm:w-[400px]"
             role="dialog"
-            aria-label="MAHANDI assistant"
+            aria-label="Amani, MAHANDI assistant"
           >
             <div className="flex items-center justify-between border-b border-white/8 px-5 py-4">
               <div className="flex items-center gap-3">
@@ -334,9 +334,9 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
                   <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-graphite bg-emerald-400" />
                 </span>
                 <div>
-                  <p className="text-[13.5px] font-medium text-ivory">MAHANDI Concierge</p>
+                  <p className="text-[13.5px] font-medium text-ivory">Amani</p>
                   <p className="text-[10.5px] uppercase tracking-[0.16em] text-ivory/35">
-                    {live ? (liveEnded ? "Live chat closed" : "Live · Mombasa team") : "AI + human specialists"}
+                    {live ? (liveEnded ? "Live chat closed" : "Live · Mombasa team") : "MAHANDI Concierge"}
                   </p>
                 </div>
               </div>
@@ -608,12 +608,12 @@ export function ChatWidget({ user }: { user: { id: string; fullName: string } | 
             setOpen((value) => !value);
             if (!open) track({ name: "chat_opened" });
           }}
-          aria-label={open ? "Close assistant" : "Open MAHANDI assistant"}
+          aria-label={open ? "Close assistant" : "Open Amani, the MAHANDI assistant"}
           aria-expanded={open}
           className="group relative grid size-11 place-items-center rounded-full border border-champagne/30 bg-graphite text-[12.5px] font-medium text-ivory shadow-luxury transition-colors hover:border-champagne/60 lg:flex lg:size-auto lg:items-center lg:gap-2 lg:px-4 lg:py-3"
         >
           {live ? <Headset className="size-4 text-champagne" /> : <Sparkles className="size-4 text-champagne" />}
-          <span className="sr-only lg:not-sr-only">{live ? "Live chat" : "Ask MAHANDI"}</span>
+          <span className="sr-only lg:not-sr-only">{live ? "Live chat" : "Ask Amani"}</span>
           {unread > 0 ? (
             <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10.5px] font-semibold text-white">
               {unread}
