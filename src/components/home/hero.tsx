@@ -115,7 +115,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.15 }}
-          className="mb-7 inline-flex w-fit items-center gap-2.5 rounded-full border border-white/12 bg-white/[0.03] px-3.5 py-1.5 backdrop-blur-md"
+          className="mb-7 inline-flex w-fit items-center gap-2.5 rounded-full border border-white/12 bg-ink/60 px-3.5 py-1.5"
         >
           <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
           <span className="text-[11px] tracking-[0.14em] text-ivory/60">
@@ -178,7 +178,7 @@ export function Hero() {
         </motion.div>
       </motion.div>
 
-      <div className="absolute inset-x-0 bottom-0 border-y border-white/8 bg-ink/60 py-3.5 backdrop-blur-md">
+      <div className="absolute inset-x-0 bottom-0 border-y border-white/8 bg-ink/85 py-3.5">
         <Marquee items={TICKER} />
       </div>
     </section>

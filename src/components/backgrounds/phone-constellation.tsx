@@ -8,6 +8,8 @@ import { isSmallScreen, useOnScreen } from "./use-backgrounds";
 type Point = [number, number];
 
 /** Points spread evenly along a rounded rectangle (units: phone height = 1). */
+const BUCKETS = 6;
+
 function roundedRect(cx: number, cy: number, w: number, h: number, r: number, count: number): Point[] {
   const straightW = w - 2 * r;
   const straightH = h - 2 * r;
@@ -98,6 +100,8 @@ export function PhoneConstellation({ className, align = "center" }: { className?
   const ref = useRef<HTMLCanvasElement>(null);
   const reduce = useReducedMotion();
   const running = useOnScreen(ref);
+  const runningRef = useRef(running);
+  const controlRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -120,6 +124,7 @@ export function PhoneConstellation({ className, align = "center" }: { className?
     let height = 0;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
+      if (Math.abs(rect.width - width) < 1 && Math.abs(rect.height - height) < 1) return;
       width = rect.width;
       height = rect.height;
       canvas.width = Math.round(width * dpr);
@@ -133,6 +138,11 @@ export function PhoneConstellation({ className, align = "center" }: { className?
     const start = performance.now();
     let frame = 0;
     const positions: Point[] = stars.map(() => [0, 0]);
+    const buckets: number[][] = Array.from({ length: BUCKETS }, () => []);
+    // Phones redraw at 30 fps: the motion is slow, and it leaves the main
+    // thread free for scrolling.
+    const minFrame = small ? 1000 / 30 - 2 : 0;
+    let lastDraw = 0;
 
     const draw = (now: number) => {
       const elapsed = reduce ? FORM + 100 : now - start;
@@ -160,44 +170,72 @@ export function PhoneConstellation({ className, align = "center" }: { className?
 
       ctx.clearRect(0, 0, width, height);
       // Threads between close stars; they tighten into the outline as it forms.
+      // Lines are grouped into a few opacity buckets and stroked once per
+      // bucket, instead of one stroke (and one colour string) per line.
       const reach = 64 - formed * 30;
+      const reachSq = reach * reach;
+      const strength = 0.12 + formed * 0.3;
       ctx.lineWidth = 0.6;
+      for (const bucket of buckets) bucket.length = 0;
       for (let a = 0; a < positions.length; a += 1) {
         const [ax, ay] = positions[a]!;
         for (let b = a + 1; b < positions.length; b += 1) {
           const [bx, by] = positions[b]!;
           const dx = ax - bx;
           const dy = ay - by;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-          if (distance > reach) continue;
-          ctx.strokeStyle = `rgba(200,171,116,${(1 - distance / reach) * (0.12 + formed * 0.3)})`;
-          ctx.beginPath();
-          ctx.moveTo(ax, ay);
-          ctx.lineTo(bx, by);
-          ctx.stroke();
+          const distanceSq = dx * dx + dy * dy;
+          if (distanceSq > reachSq) continue;
+          const closeness = 1 - Math.sqrt(distanceSq) / reach;
+          buckets[Math.min(BUCKETS - 1, Math.floor(closeness * BUCKETS))]!.push(ax, ay, bx, by);
         }
       }
+      buckets.forEach((bucket, index) => {
+        if (!bucket.length) return;
+        ctx.strokeStyle = `rgba(200,171,116,${(((index + 0.5) / BUCKETS) * strength).toFixed(3)})`;
+        ctx.beginPath();
+        for (let i = 0; i < bucket.length; i += 4) {
+          ctx.moveTo(bucket[i]!, bucket[i + 1]!);
+          ctx.lineTo(bucket[i + 2]!, bucket[i + 3]!);
+        }
+        ctx.stroke();
+      });
+      ctx.fillStyle = "rgb(246,235,213)";
       positions.forEach(([x, y], index) => {
         const star = stars[index]!;
         const twinkle = 0.55 + 0.45 * Math.sin(seconds * 2 * star.speed + star.phase);
-        ctx.fillStyle = `rgba(246,235,213,${0.35 + twinkle * 0.5})`;
+        ctx.globalAlpha = 0.35 + twinkle * 0.5;
         ctx.beginPath();
         ctx.arc(x, y, star.size * (0.8 + formed * 0.4), 0, Math.PI * 2);
         ctx.fill();
       });
+      ctx.globalAlpha = 1;
     };
 
     const loop = (now: number) => {
+      frame = 0;
+      if (!runningRef.current) return;
       frame = requestAnimationFrame(loop);
+      if (now - lastDraw < minFrame) return;
+      lastDraw = now;
       draw(now);
     };
-    if (reduce || !running) draw(performance.now());
-    else frame = requestAnimationFrame(loop);
+    draw(performance.now());
+    controlRef.current = () => {
+      if (!reduce && runningRef.current && !frame) frame = requestAnimationFrame(loop);
+    };
+    controlRef.current();
     return () => {
       cancelAnimationFrame(frame);
+      controlRef.current = null;
       observer.disconnect();
     };
-  }, [reduce, running, align]);
+  }, [reduce, align]);
+
+  // Start and stop without rebuilding the stars or resizing the canvas.
+  useEffect(() => {
+    runningRef.current = running;
+    controlRef.current?.();
+  }, [running]);
 
   return <canvas ref={ref} aria-hidden className={cn("pointer-events-none h-full w-full", className)} />;
 }

@@ -128,10 +128,10 @@ export function ProductCard({
               wishlist.toggle(product.id);
             }}
             className={cn(
-              "absolute right-3 top-3 grid size-9 place-items-center rounded-full border backdrop-blur-md transition-colors",
+              "absolute right-3 top-3 grid size-9 place-items-center rounded-full border transition-colors",
               saved
-                ? "border-champagne/50 bg-champagne/20 text-champagne-light"
-                : "border-white/15 bg-ink/40 text-ivory/70 hover:text-ivory"
+                ? "border-champagne/50 bg-ink/80 text-champagne-light"
+                : "border-white/15 bg-ink/70 text-ivory/70 hover:text-ivory"
             )}
           >
             <motion.span key={String(saved)} initial={saved ? { scale: 0.4 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 12 }}>
@@ -144,7 +144,7 @@ export function ProductCard({
               <div
                 role="radiogroup"
                 aria-label={`${product.name} finishes`}
-                className="flex items-center gap-1.5 rounded-full border border-white/15 bg-ink/55 px-2 py-1.5 backdrop-blur-md"
+                className="flex items-center gap-1.5 rounded-full border border-white/15 bg-ink/80 px-2 py-1.5"
               >
                 {colors.map((entry) => {
                   const checked = (activeColor?.name ?? colors[0]?.name) === entry.name;
@@ -174,7 +174,7 @@ export function ProductCard({
                 })}
               </div>
             ) : (
-              <span className="rounded-full border border-white/15 bg-ink/55 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-ivory/70 backdrop-blur-md">
+              <span className="rounded-full border border-white/15 bg-ink/80 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-ivory/70">
                 {product.variants.filter((v) => v.condition === "brand-new").length} configurations
               </span>
             )}

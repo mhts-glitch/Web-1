@@ -78,7 +78,7 @@ export function CountdownTiles({ endsAt, className }: { endsAt: string; classNam
         <div
           key={unit.label}
           className={cn(
-            "relative min-w-[58px] overflow-hidden rounded-2xl border bg-ink/50 px-2.5 py-2.5 text-center backdrop-blur-md sm:min-w-[72px] sm:px-3 sm:py-3",
+            "relative min-w-[58px] overflow-hidden rounded-2xl border bg-ink/75 px-2.5 py-2.5 text-center sm:min-w-[72px] sm:px-3 sm:py-3",
             t.urgent ? "urgent-pulse border-rose-400/60" : "border-white/15"
           )}
         >

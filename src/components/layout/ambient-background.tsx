@@ -64,16 +64,17 @@ function FestiveSnow() {
 
 /**
  * Site-wide living background, every layer switchable in the admin:
- * - aurora fields plus two slow "silk" ribbons of champagne light
+ * - one drifting field of gold glows plus a slow "silk" ribbon of light
  * - a cursor spotlight that reveals a fine gold grid (desktop only)
- * - film grain and a breathing vignette
- * - three parallax depth layers that move with scrolling
+ * - film grain and a soft vignette
+ * - two parallax depth layers that move with scrolling
  * - one seasonal effect at a time: gold snow, fireworks or circuit traces,
  *   chosen by the admin schedule (or a festive sale / the tech pages)
  *
- * Everything sits on a fixed layer behind the page. CSS layers only animate
- * transforms and opacity; canvases pause in background tabs. Reduced motion
- * freezes it all.
+ * Everything sits on a fixed layer behind the page. Layers are kept few,
+ * only transforms and opacity animate, nothing uses blur filters or blend
+ * modes, and phones drop the faintest layers, so scrolling stays at a steady
+ * frame rate. Canvases pause off screen. Reduced motion freezes it all.
  */
 export function AmbientBackground() {
   const ref = useRef<HTMLDivElement>(null);
@@ -127,11 +128,8 @@ export function AmbientBackground() {
     <div ref={ref} aria-hidden data-seasonal={seasonal ?? undefined} className="ambient-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       {settings.aurora ? (
         <>
-          <div className="aurora aurora-a" />
-          <div className="aurora aurora-b" />
-          <div className="aurora aurora-c" />
+          <div className="aurora" />
           <div className="silk silk-a" />
-          <div className="silk silk-b" />
         </>
       ) : null}
       <div className="ambient-grid" />

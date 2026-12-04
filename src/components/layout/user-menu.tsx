@@ -58,7 +58,7 @@ export function UserMenu({ user }: { user: HeaderUser }) {
         <Dropdown.Content
           align="end"
           sideOffset={10}
-          className="z-[80] w-64 rounded-2xl border border-white/12 bg-graphite/98 p-2 shadow-luxury backdrop-blur-2xl"
+          className="z-[80] w-64 rounded-2xl border border-white/12 bg-graphite p-2 shadow-luxury"
         >
           <div className="px-3 pb-2.5 pt-2">
             <p className="truncate text-[13.5px] font-medium text-ivory">{user.fullName}</p>

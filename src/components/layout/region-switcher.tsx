@@ -30,7 +30,7 @@ export function RegionSwitcher({ compact = false }: { compact?: boolean }) {
         <Select.Content
           position="popper"
           sideOffset={8}
-          className="z-[80] max-h-[340px] overflow-hidden rounded-2xl border border-white/12 bg-graphite/98 p-2 shadow-luxury backdrop-blur-2xl"
+          className="z-[80] max-h-[340px] overflow-hidden rounded-2xl border border-white/12 bg-graphite p-2 shadow-luxury"
         >
           <Select.Viewport>
             {REGION_OPTIONS.map((option) => (

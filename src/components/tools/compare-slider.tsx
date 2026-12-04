@@ -50,14 +50,14 @@ export function CompareSlider({ left, right }: { left: CatalogProduct; right: Ca
           <Image key={left.slug} src={left.image} alt={left.name} fill sizes="(max-width: 1024px) 100vw, 900px" className="pointer-events-none object-contain p-4" draggable={false} />
         </div>
 
-        <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-white/15 bg-ink/60 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-ivory/70 backdrop-blur-md">A</span>
-        <span className="pointer-events-none absolute right-3 top-3 rounded-full border border-white/15 bg-ink/60 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-ivory/70 backdrop-blur-md">B</span>
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-white/15 bg-ink/80 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-ivory/70">A</span>
+        <span className="pointer-events-none absolute right-3 top-3 rounded-full border border-white/15 bg-ink/80 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-ivory/70">B</span>
 
         <div className="pointer-events-none absolute inset-y-0" style={{ left: `${position}%` }}>
           <div className="absolute inset-y-0 -translate-x-1/2 w-[2px] bg-gradient-to-b from-transparent via-champagne to-transparent shadow-[0_0_14px_rgba(200,171,116,0.8)]" />
           <motion.div
             animate={{ scale: dragging ? 1.12 : 1 }}
-            className="absolute top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-champagne/60 bg-ink/85 text-champagne shadow-luxury backdrop-blur-md"
+            className="absolute top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-champagne/60 bg-ink/90 text-champagne shadow-luxury"
           >
             <MoveHorizontal className="size-4" />
           </motion.div>
