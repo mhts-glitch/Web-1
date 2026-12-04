@@ -35,6 +35,24 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
 
   let y = 792;
   const left = 56;
+  const width = 483;
+
+  /** Splits text into lines that fit maxWidth at the given size. */
+  const wrap = (text: string, font: typeof regular, size: number, maxWidth: number) => {
+    const lines: string[] = [];
+    let current = "";
+    for (const word of text.split(/\s+/)) {
+      const next = current ? `${current} ${word}` : word;
+      if (current && font.widthOfTextAtSize(next, size) > maxWidth) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = next;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  };
 
   page.drawText(COMPANY.name, { x: left, y, size: 17, font: bold, color: ink });
   y -= 16;
@@ -58,28 +76,34 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
   });
 
   y -= 30;
-  page.drawRectangle({ x: left, y: y - 74, width: 483, height: 74, color: rgb(0.96, 0.95, 0.92) });
 
   const meta: Array<[string, string]> = [
     ["Reference", order.reference],
     ["Issued", new Date(order.createdAt).toISOString().slice(0, 10)],
-    ["Status", order.status],
+    ["Status", order.status.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase())],
     ["Customer", order.customerName],
     ["Phone", order.phone],
     ["Destination", `${order.city}, ${country.name}`],
     ["Payment method", order.paymentMethod]
   ];
 
+  // The box grows with the number of rows, so no field spills below it.
+  const rowHeight = 24;
+  const rows = Math.ceil(meta.length / 2);
+  const boxHeight = 14 + rows * rowHeight;
+  page.drawRectangle({ x: left, y: y - boxHeight, width, height: boxHeight, color: rgb(0.96, 0.95, 0.92) });
   meta.forEach(([label, value], index) => {
     const column = index % 2;
     const row = Math.floor(index / 2);
     const x = left + 14 + column * 240;
-    const rowY = y - 16 - row * 22;
+    const rowY = y - 16 - row * rowHeight;
+    let text = String(value);
+    while (text.length > 1 && regular.widthOfTextAtSize(text, 9) > 220) text = text.slice(0, -2) + "…";
     page.drawText(label.toUpperCase(), { x, y: rowY, size: 6.5, font: bold, color: muted });
-    page.drawText(String(value).slice(0, 46), { x, y: rowY - 9, size: 9, font: regular, color: ink });
+    page.drawText(text, { x, y: rowY - 10, size: 9, font: regular, color: ink });
   });
 
-  y -= 96;
+  y -= boxHeight + 24;
   page.drawText("CONFIGURATION", { x: left, y, size: 7, font: bold, color: muted });
   y -= 14;
 
@@ -87,7 +111,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
     const line = `${item.productSnapshot.name} · ${item.variantSnapshot.storage} · ${item.variantSnapshot.color} · ${
       item.variantSnapshot.condition === "brand-new" ? "Brand new" : "Certified pre-owned"
     } × ${item.quantity}`;
-    page.drawText(line.slice(0, 78), { x: left, y, size: 9.5, font: regular, color: ink });
+    let label = line;
+    while (label.length > 1 && regular.widthOfTextAtSize(label, 9.5) > 360) label = label.slice(0, -2) + "…";
+    page.drawText(label, { x: left, y, size: 9.5, font: regular, color: ink });
     page.drawText(formatMoney(item.unitPriceLocal * item.quantity, order.currency), {
       x: 430,
       y,
@@ -119,19 +145,24 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
   }
 
   y -= 14;
-  page.drawRectangle({ x: left, y: y - 96, width: 483, height: 96, color: rgb(0.98, 0.97, 0.94) });
-  page.drawText("PAYMENT & VERIFICATION", { x: left + 14, y: y - 18, size: 7, font: bold, color: muted });
   const notes = [
     `1. Confirm the recipient name and amount with ${COMPANY.phoneDisplay} before any transfer.`,
     `2. Accepted methods for ${country.name}: ${country.paymentMethods.map((method) => method.name).join(", ")}.`,
     "3. We never ask for card numbers, mobile-money PINs, or one-time passwords.",
     `4. Delivery estimate: ${country.deliveryEta}. ${country.customsNote}`
   ];
-  notes.forEach((note, index) => {
-    page.drawText(note.slice(0, 96), { x: left + 14, y: y - 34 - index * 13, size: 8, font: regular, color: ink });
+  // Wrap each note (continuation lines indented under the text, not the number).
+  const noteLines = notes.flatMap((note) =>
+    wrap(note, regular, 8, width - 40).map((text, index) => ({ text, indent: index === 0 ? 0 : 10 }))
+  );
+  const notesHeight = 40 + noteLines.length * 12;
+  page.drawRectangle({ x: left, y: y - notesHeight, width, height: notesHeight, color: rgb(0.98, 0.97, 0.94) });
+  page.drawText("PAYMENT & VERIFICATION", { x: left + 14, y: y - 18, size: 7, font: bold, color: muted });
+  noteLines.forEach(({ text, indent }, index) => {
+    page.drawText(text, { x: left + 14 + indent, y: y - 34 - index * 12, size: 8, font: regular, color: ink });
   });
 
-  y -= 120;
+  y -= notesHeight + 24;
   page.drawText(
     "Warranty: 12 months on brand-new devices and 6 months on certified pre-owned, per the accompanying warranty certificate.",
     { x: left, y, size: 7.5, font: regular, color: muted }
