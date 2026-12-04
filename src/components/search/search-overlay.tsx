@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Search, X } from "lucide-react";
 import { CATALOG, getStartingPrice } from "@/lib/data/catalog";
+import { COMPANY } from "@/lib/constants";
 import { useRegion } from "@/store/region";
 
 const QUICK = ["iPhone 18 Pro Max", "Galaxy S26 Ultra", "Foldable", "Under $400", "Certified"];
@@ -132,7 +133,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                 {results.length === 0 ? (
                   <li className="py-10 text-center text-[14px] text-ivory/40">
                     No devices match “{query}”. Try a model name, or{" "}
-                    <a href="https://wa.me/254713702027" className="text-champagne underline-offset-4 hover:underline">
+                    <a href={COMPANY.whatsappBase} className="text-champagne underline-offset-4 hover:underline">
                       ask a specialist
                     </a>
                     .

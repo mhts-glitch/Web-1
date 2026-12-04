@@ -9,7 +9,7 @@ import { getServerRegion } from "@/lib/region";
 import { getRateSettings } from "@/lib/rates";
 import { trackRateLimit } from "@/lib/rate-limit";
 import { buildOrderMessage, whatsappUrl } from "@/lib/whatsapp";
-import { getCountry } from "@/lib/constants";
+import { COMPANY, getCountry } from "@/lib/constants";
 import { classifyOrderFailure, orderFailureStatus } from "@/lib/order-failures";
 
 export const runtime = "nodejs";
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       },
       whatsappUrl: whatsappUrl(whatsappText),
       whatsappText,
-      callUrl: "tel:+254713702027"
+      callUrl: COMPANY.callUrl
     });
   } catch (error) {
     // The customer gets a specific next step; the operator gets the database

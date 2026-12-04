@@ -15,7 +15,7 @@ import { readOrderResponse, type OrderConfirmation } from "@/lib/orders-response
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { COUNTRIES, LOGISTICS, courierFor } from "@/lib/constants";
+import { COMPANY, COUNTRIES, LOGISTICS, courierFor } from "@/lib/constants";
 import { Confetti } from "@/components/order/confetti";
 import { OrderProgress } from "@/components/order/order-progress";
 import { ContactChannels } from "@/components/checkout/contact-channels";
@@ -192,7 +192,7 @@ export function CheckoutFlow({ user }: { user: { fullName: string; email: string
 
           <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-[11.5px] leading-relaxed text-amber-100/70">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-            Only pay after our team confirms the recipient details on +254 713 702 027. We never ask for your PIN or OTP.
+            Only pay after our team confirms the recipient details on {COMPANY.phoneDisplay}. We never ask for your PIN or OTP.
           </div>
         </motion.div>
       </div>

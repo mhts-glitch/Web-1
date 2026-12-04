@@ -137,7 +137,7 @@ else fail("RLS policies", `only ${policies.rows[0].n} found`);
 await db.exec(`
   insert into order_intents (reference, customer_name, phone, country_code, city, currency, units_per_usd,
     subtotal_usd_cents, total_usd_cents, total_local, payment_method)
-  values ('MTS-ORD-2612-ABCDEFGH', 'Test', '+254713702027', 'KE', 'Mombasa', 'KES', 129.5, 100000, 100000, 129500, 'M-Pesa');
+  values ('MTS-ORD-2612-ABCDEFGH', 'Test', '+254734655171', 'KE', 'Mombasa', 'KES', 129.5, 100000, 100000, 129500, 'M-Pesa');
   update order_intents set status = 'paid' where reference = 'MTS-ORD-2612-ABCDEFGH';
 `);
 const history = await db.query(`select from_status::text as f, to_status::text as t from order_status_history`);
