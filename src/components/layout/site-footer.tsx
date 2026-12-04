@@ -29,7 +29,7 @@ export function SiteFooter() {
       <div className="container-luxury relative pb-10 pt-16">
         <div className="grid gap-12 lg:grid-cols-[1.35fr_repeat(3,minmax(0,0.9fr))]">
           <div>
-            <Logo />
+            <Logo sealPlacement="above" />
             <p className="mt-5 max-w-xs text-[13.5px] leading-relaxed text-ivory/45">
               Authentic Apple and Samsung devices, personally sourced and inspected in Mombasa, delivered across East and
               Southern Africa with specialist guidance at every step.
