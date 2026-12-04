@@ -55,7 +55,7 @@ function ZoomViewer({ src, alt, onClose, onPrev, onNext }: { src: string; alt: s
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[120] bg-ink/97 backdrop-blur-xl"
+      className="fixed inset-0 z-[120] bg-ink"
     >
       <div
         className="absolute inset-0 touch-none select-none overflow-hidden"
@@ -241,7 +241,7 @@ export function ProductGallery({
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-ink/60 to-transparent" />
 
         <div className="pointer-events-none absolute left-5 top-5 flex flex-col gap-1.5">
-          <span className="rounded-full border border-white/15 bg-ink/50 px-3 py-1 text-[10px] uppercase tracking-[0.18em] text-ivory/70 backdrop-blur-md">
+          <span className="rounded-full border border-white/15 bg-ink/50 px-3 py-1 text-[10px] uppercase tracking-[0.18em] text-ivory/70">
             {finishes.length > 1 ? `${currentIndex + 1} / ${finishes.length} · swipe finishes` : "Studio view"}
           </span>
         </div>
@@ -249,17 +249,17 @@ export function ProductGallery({
           type="button"
           onClick={() => setZoom(true)}
           aria-label="Open zoom view"
-          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-white/15 bg-ink/55 text-ivory/80 backdrop-blur-md transition-colors hover:text-ivory"
+          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-white/15 bg-ink/55 text-ivory/80 transition-colors hover:text-ivory"
         >
           <Expand className="size-4" />
         </button>
 
         {finishes.length > 1 ? (
           <>
-            <button type="button" onClick={() => go(-1)} aria-label="Previous finish" className="absolute left-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-ink/55 text-ivory/80 opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 sm:grid">
+            <button type="button" onClick={() => go(-1)} aria-label="Previous finish" className="absolute left-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-ink/55 text-ivory/80 opacity-0 transition-opacity group-hover:opacity-100 sm:grid">
               <ChevronLeft className="size-4" />
             </button>
-            <button type="button" onClick={() => go(1)} aria-label="Next finish" className="absolute right-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-ink/55 text-ivory/80 opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 sm:grid">
+            <button type="button" onClick={() => go(1)} aria-label="Next finish" className="absolute right-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-ink/55 text-ivory/80 opacity-0 transition-opacity group-hover:opacity-100 sm:grid">
               <ChevronRight className="size-4" />
             </button>
             <div className="absolute inset-x-0 bottom-4 flex justify-center gap-1.5">

@@ -71,7 +71,7 @@ export function SocialProof() {
       role="status"
       aria-live="polite"
       key={`${current.createdAt}-${index}`}
-      className="proof-enter fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 z-[65] flex max-w-[min(340px,calc(100vw-80px))] items-center gap-3 rounded-2xl border border-white/12 bg-graphite/95 p-2.5 pr-8 shadow-luxury backdrop-blur-xl lg:bottom-6 lg:left-6"
+      className="proof-enter fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 z-[65] flex max-w-[min(340px,calc(100vw-80px))] items-center gap-3 rounded-2xl border border-white/12 bg-graphite p-2.5 pr-8 shadow-luxury lg:bottom-6 lg:left-6"
     >
       <Link href={`/product/${current.productSlug}`} className="flex min-w-0 items-center gap-3">
         <span className="relative size-12 shrink-0 overflow-hidden rounded-xl border border-white/10">

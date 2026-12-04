@@ -56,7 +56,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
       <header
         className={cn(
           "fixed inset-x-0 top-[var(--promo-h,0px)] z-50 transition-all duration-500",
-          scrolled ? "border-b border-white/10 bg-ink/85 backdrop-blur-2xl" : "bg-transparent"
+          scrolled ? "border-b border-white/10 bg-ink/90 backdrop-blur-md" : "bg-transparent"
         )}
       >
         <div className="container-luxury flex h-[68px] items-center justify-between gap-4">
@@ -162,7 +162,7 @@ export function SiteHeader({ user }: { user: HeaderUser | null }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-[70] bg-ink/97 backdrop-blur-2xl lg:hidden"
+            className="fixed inset-0 z-[70] bg-ink lg:hidden"
           >
             <div className="container-luxury flex h-[68px] items-center justify-between">
               <Logo />

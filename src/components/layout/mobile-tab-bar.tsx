@@ -39,7 +39,7 @@ function TabBarInner({ signedIn }: { signedIn: boolean }) {
   ];
 
   return (
-    <nav aria-label="Quick navigation" className="mobile-tab-bar fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-ink/90 backdrop-blur-2xl lg:hidden">
+    <nav aria-label="Quick navigation" className="mobile-tab-bar fixed inset-x-0 bottom-0 z-[60] border-t border-white/10 bg-ink/95 backdrop-blur-md lg:hidden">
       <ul className="mx-auto grid h-16 max-w-md grid-cols-5">
         {tabs.map((tab) => (
           <li key={tab.label}>

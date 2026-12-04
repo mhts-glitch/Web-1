@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       ok: false,
       enabled: false,
       reply: handoff
-        ? "Let me connect you with a specialist who can handle this properly. Tap below and our Mombasa team will pick it up on WhatsApp."
+        ? "Let me connect you with a specialist who can handle this properly. Choose WhatsApp or live chat here, and our Mombasa team will pick it up."
         : `Our live assistant is not switched on yet, but a specialist can help right now on WhatsApp at ${COMPANY.phoneDisplay} — including exact pricing in ${region.currency} and delivery to ${region.country.name}.`,
       handoff: true
     });
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     const text = await result.text;
     return NextResponse.json({
       reply: handoff
-        ? `${text}\n\nA human specialist can take this further — tap “Talk to a specialist”.`
+        ? `${text}\n\nA specialist can take this further: choose WhatsApp or live chat below.`
         : text,
       handoff,
       threadId: parsed.threadId ?? null,

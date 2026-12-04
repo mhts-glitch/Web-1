@@ -90,6 +90,8 @@ export function LiquidGold({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reduce = useReducedMotion();
   const running = useOnScreen(ref);
+  const runningRef = useRef(running);
+  const controlRef = useRef<(() => void) | null>(null);
   const state = useRef({ mouse: [0.7, 0.55], target: [0.7, 0.55], ripple: 0, rippleStart: 0, lastPulse: 0 });
 
   useEffect(() => {
@@ -133,6 +135,9 @@ export function LiquidGold({ className }: { className?: string }) {
     const scale = small ? 0.35 : 0.5;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
+      const nextWidth = Math.max(1, Math.round(rect.width * scale));
+      const nextHeight = Math.max(1, Math.round(rect.height * scale));
+      if (nextWidth === canvas.width && nextHeight === canvas.height) return;
       canvas.width = Math.max(1, Math.round(rect.width * scale));
       canvas.height = Math.max(1, Math.round(rect.height * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -183,24 +188,36 @@ export function LiquidGold({ className }: { className?: string }) {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
     const loop = (now: number) => {
+      frame = 0;
+      if (!runningRef.current) return;
       frame = requestAnimationFrame(loop);
       // Phones draw at ~30fps; the motion is slow enough that nobody can tell.
       if (small && now - lastDraw < 32) return;
       lastDraw = now;
       draw(now);
     };
-    if (reduce || !running) draw(performance.now());
-    else frame = requestAnimationFrame(loop);
+    draw(performance.now());
+    controlRef.current = () => {
+      if (!reduce && runningRef.current && !frame) frame = requestAnimationFrame(loop);
+    };
+    controlRef.current();
 
     return () => {
       cancelAnimationFrame(frame);
+      controlRef.current = null;
       observer.disconnect();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       gl.deleteProgram(program);
       gl.deleteBuffer(buffer);
     };
-  }, [reduce, running]);
+  }, [reduce]);
+
+  // Pause and resume without recompiling the shaders.
+  useEffect(() => {
+    runningRef.current = running;
+    controlRef.current?.();
+  }, [running]);
 
   return <canvas ref={ref} aria-hidden className={cn("pointer-events-none h-full w-full", className)} />;
 }

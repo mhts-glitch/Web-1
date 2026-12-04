@@ -130,7 +130,7 @@ export function FestiveDeals({ products }: { products: CatalogProduct[] }) {
             <SpinWheelLauncher className="mt-4" />
 
             {tiers.length ? (
-              <div className="mt-8 rounded-2xl border border-white/10 bg-ink/40 p-4 backdrop-blur-md">
+              <div className="mt-8 rounded-2xl border border-white/10 bg-ink/70 p-4">
                 <p className="flex items-center gap-2 text-[12px] font-medium text-ivory">
                   <Layers className="size-4 text-champagne" /> Buy more, save more — stacks on top of the sale
                 </p>

@@ -10,7 +10,7 @@ export default async function AdminMessagesPage() {
     <div>
       <h2 className="text-[17px] font-medium text-ivory">Support inbox</h2>
       <p className="mt-1 text-[12.5px] text-ivory/40">
-        Client conversations from the account message centre. Realtime updates arrive as they are sent.
+        Live chats from the website assistant and messages from client accounts. New chats appear by themselves and play a chime; keep this tab open to hear them.
       </p>
       <AdminInbox initialThreads={threads} initialThreadId={first?.id ?? null} initialMessages={messages} />
     </div>

@@ -41,7 +41,7 @@ export function getAiProvider() {
     return {
       name,
       model: anthropic(process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-5"),
-      label: "MAHANDI Concierge",
+      label: "Amani · MAHANDI Concierge",
       modelId: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-5"
     };
   }
@@ -50,12 +50,12 @@ export function getAiProvider() {
     const groq = createOpenAI({ apiKey: groqKey, baseURL: GROQ_BASE_URL });
     const modelId = process.env.GROQ_MODEL ?? GROQ_DEFAULT_MODEL;
     // Groq rejects some OpenAI-only params, so the chat route keeps requests plain.
-    return { name, model: groq.chat(modelId), label: "MAHANDI Concierge", modelId };
+    return { name, model: groq.chat(modelId), label: "Amani · MAHANDI Concierge", modelId };
   }
 
   const openai = createOpenAI({ apiKey: openAiKey });
   const modelId = process.env.OPENAI_MODEL ?? "gpt-4.1-mini";
-  return { name, model: openai(modelId), label: "MAHANDI Concierge", modelId };
+  return { name, model: openai(modelId), label: "Amani · MAHANDI Concierge", modelId };
 }
 
 /** Used by the admin console and by the diagnostics route. */

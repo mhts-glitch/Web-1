@@ -74,7 +74,7 @@ export function CountUp({ value, decimals = 0, suffix = "" }: { value: number; d
 
 function ReviewCard({ review }: { review: SeedReview }) {
   return (
-    <figure className="w-[300px] shrink-0 rounded-[22px] border border-white/8 bg-white/[0.025] p-5 backdrop-blur-sm transition-colors hover:border-champagne/25 sm:w-[360px]">
+    <figure className="w-[300px] shrink-0 rounded-[22px] border border-white/8 bg-[#111113]/85 p-5 transition-colors hover:border-champagne/25 sm:w-[360px]">
       <div className="flex items-center justify-between">
         <AnimatedStars rating={review.rating} />
         {review.verified ? (

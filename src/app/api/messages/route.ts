@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { ensureThread, listMessages, postMessage } from "@/lib/repository/engagement";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { trackRateLimit } from "@/lib/rate-limit";
+import { authorizeLiveThread } from "@/lib/live-chat";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -39,9 +40,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ ok: false, error: "Invalid message" }, { status: 400 });
 
   try {
-    const thread = parsed.data.threadId
-      ? { id: parsed.data.threadId }
-      : await ensureThread({ userId: user.id, subject: "Client inquiry" });
+    // A thread id from the browser is only used if this user owns it.
+    const owned = parsed.data.threadId ? await authorizeLiveThread(parsed.data.threadId, { user }) : null;
+    const thread = owned ? { id: owned.threadId } : await ensureThread({ userId: user.id, subject: "Client inquiry" });
     const message = await postMessage({
       threadId: thread.id,
       senderType: "user",
