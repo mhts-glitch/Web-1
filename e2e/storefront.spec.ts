@@ -54,14 +54,14 @@ test.describe("assisted checkout", () => {
 
     await page.getByRole("button", { name: /continue to details/i }).click();
     await page.getByLabel("Full name").fill("Amina Test");
-    await page.getByLabel("WhatsApp number").fill("+254713702027");
+    await page.getByLabel("WhatsApp number").fill("+254734655171");
     await page.getByRole("button", { name: /reserve order/i }).click();
 
     await expect(page.getByText(/MTS-ORD-/)).toBeVisible({ timeout: 20_000 });
     const whatsapp = page.getByRole("link", { name: /send on whatsapp/i });
     await expect(whatsapp).toBeVisible();
-    await expect(whatsapp).toHaveAttribute("href", /wa\.me\/254713702027/);
-    await expect(page.getByRole("link", { name: /call to confirm/i })).toHaveAttribute("href", "tel:+254713702027");
+    await expect(whatsapp).toHaveAttribute("href", /wa\.me\/254734655171/);
+    await expect(page.getByRole("link", { name: /call to confirm/i })).toHaveAttribute("href", "tel:+254734655171");
   });
 });
 
