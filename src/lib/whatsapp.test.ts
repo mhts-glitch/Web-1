@@ -19,7 +19,7 @@ const items = [
 describe("whatsappUrl", () => {
   it("uses the verified business number and encodes the message", () => {
     const url = whatsappUrl("Hello MAHANDI & team");
-    expect(url.startsWith("https://wa.me/254734655171?text=")).toBe(true);
+    expect(url.startsWith("https://wa.me/254142508046?text=")).toBe(true);
     expect(url).toContain("%26");
   });
 });
@@ -122,8 +122,8 @@ describe("buildInstallmentMessage", () => {
 
 describe("buildAdminCustomerLink", () => {
   it("normalises the customer phone into a wa.me link", () => {
-    const link = buildAdminCustomerLink("+254 734 655 171", "MTS-ORD-2601-ABCDEFGH");
-    expect(link.startsWith("https://wa.me/254734655171?text=")).toBe(true);
+    const link = buildAdminCustomerLink("+254 142 508 046", "MTS-ORD-2601-ABCDEFGH");
+    expect(link.startsWith("https://wa.me/254142508046?text=")).toBe(true);
     expect(link).toContain("MTS-ORD-2601-ABCDEFGH");
   });
 });

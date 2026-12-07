@@ -68,7 +68,7 @@ insert into country_payment_methods (country_code, payment_method_id, position) 
 on conflict do nothing;
 
 insert into store_settings (key, value) values
-  ('company', '{"name":"MAHANDI TECH SUPPLIERS","phone":"+254734655171","email":"Mahanditechsuppliers@gmail.com","location":"Mombasa, Kenya"}'::jsonb),
+  ('company', '{"name":"MAHANDI TECH SUPPLIERS","phone":"+254142508046","email":"Mahanditechsuppliers@gmail.com","location":"Mombasa, Kenya"}'::jsonb),
   ('checkout', '{"mode":"assisted","cardPayments":false,"reservationHoldMinutes":120}'::jsonb),
   ('installments', '{"minDepositPercent":10,"maxDepositPercent":90,"minMonths":3,"maxMonths":24,"annualAdminRateBps":800}'::jsonb)
 on conflict (key) do update set value = excluded.value;
