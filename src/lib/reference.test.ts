@@ -37,15 +37,15 @@ describe("createReference", () => {
 
 describe("normalizePhone", () => {
   it("prefixes a local number with the dial code", () => {
-    expect(normalizePhone("0734655171", "+254")).toBe("+254734655171");
+    expect(normalizePhone("0142508046", "+254")).toBe("+254142508046");
   });
 
   it("keeps an international number as-is", () => {
-    expect(normalizePhone("+254734655171", "+254")).toBe("+254734655171");
+    expect(normalizePhone("+254142508046", "+254")).toBe("+254142508046");
   });
 
   it("adds a plus when the country code is present but unformatted", () => {
-    expect(normalizePhone("254734655171", "+254")).toBe("+254734655171");
+    expect(normalizePhone("254142508046", "+254")).toBe("+254142508046");
   });
 });
 
