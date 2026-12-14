@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { CheckoutFlow } from "@/components/checkout/checkout-flow";
 import { getSessionUser } from "@/lib/auth";
+import { getServerRegion } from "@/lib/region";
+import { getPaymentOptions } from "@/lib/repository/payments";
 
 export const metadata: Metadata = { title: "Your bag" };
 
 export default async function CartPage() {
   const user = await getSessionUser();
+  const region = await getServerRegion({ profileCountry: user?.countryCode });
+  // Offered by IP country (US and Europe), or anywhere to an admin in test mode; the orders API checks again.
+  const payOptions = await getPaymentOptions({ user, ipCountry: region.ipCountry, currency: region.currency });
   return (
     <div className="pt-[68px]">
       <div className="container-luxury py-12">
@@ -16,7 +21,10 @@ export default async function CartPage() {
           specialist on WhatsApp or by phone.
         </p>
         <div className="mt-10">
-          <CheckoutFlow user={user ? { fullName: user.fullName, email: user.email, phone: user.phone ?? null } : null} />
+          <CheckoutFlow
+            user={user ? { fullName: user.fullName, email: user.email, phone: user.phone ?? null } : null}
+            payOptions={payOptions}
+          />
         </div>
       </div>
     </div>

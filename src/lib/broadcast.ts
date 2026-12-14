@@ -69,6 +69,18 @@ async function sendTemplate(config: NonNullable<ReturnType<typeof cloudApiConfig
   }
 }
 
+/** Sends one template message (e.g. a payment alert to the team's phone). Returns false if not configured or refused. */
+export async function sendWhatsAppTemplate(phone: string, name: string, message: string) {
+  const config = cloudApiConfig();
+  if (!config) return false;
+  try {
+    await sendTemplate(config, phone, name, message);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type BroadcastResult = {
   id: string | null;
   channel: "cloud-api" | "manual";
