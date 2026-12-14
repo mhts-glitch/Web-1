@@ -57,7 +57,7 @@ export function OnlinePay(props: {
               className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] transition-colors ${method === entry ? "border-champagne/50 bg-champagne/[0.08] text-ivory" : "border-white/10 text-ivory/55 hover:text-ivory"}`}
             >
               {entry === "card" ? <CreditCard className="size-4" /> : <Wallet className="size-4" />}
-              {entry === "card" ? "Card or Apple Pay" : "USDC (more options)"}
+              {entry === "card" ? "Card" : "USDC (more options)"}
             </button>
           ))}
         </div>
@@ -128,7 +128,7 @@ export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, 
       </p>
       <p className="mt-3 text-[13px] leading-relaxed text-ivory/65">
         {amount ? <>Total: <span className="text-ivory">{amount}</span>. </> : null}
-        Visa, Mastercard, American Express or Apple Pay, on Paystack&apos;s secure checkout. You return here when it is done.
+        Visa, Mastercard or American Express, on Paystack&apos;s secure checkout. You return here when it is done.
       </p>
       <div className="mt-4">
         <Label htmlFor={`card-email-${reference}`}>Email for your receipt</Label>
@@ -146,7 +146,7 @@ export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, 
         <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-100/80">
           {message}
           <span className="mt-1 block text-ivory/50">
-            Try a different card (a debit card works best) or Apple Pay{onUseUsdc ? ", pay with USDC instead" : ""}, or{" "}
+            Try a different card (a debit card works best){onUseUsdc ? ", pay with USDC instead" : ""}, or{" "}
             <a href={help} target="_blank" rel="noopener noreferrer" className="text-champagne hover:text-champagne-light">
               message us on WhatsApp
             </a>
@@ -159,7 +159,7 @@ export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, 
       </Button>
       {onUseUsdc ? (
         <button type="button" onClick={onUseUsdc} className="mt-3 w-full text-center text-[12px] text-champagne/85 hover:text-champagne">
-          Card declined? Pay with USDC instead (Google Pay, bank transfer and more)
+          Card declined? Pay with USDC instead (other card providers or bank transfer)
         </button>
       ) : null}
       <PaymentTips amount={amount} card />

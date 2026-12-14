@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PrivyProvider, useAddFunds, usePrivy, useSendTransaction, useWallets } from "@privy-io/react-auth";
 import { createPublicClient, erc20Abi, http } from "viem";
 import { base, baseSepolia } from "viem/chains";
-import { CheckCircle2, CreditCard, ExternalLink, Landmark, Loader2, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { CheckCircle2, CreditCard, ExternalLink, Landmark, Loader2, ShieldCheck, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { COMPANY } from "@/lib/constants";
 import { readSavedPayment, reportPaymentEvent, savePayment, type SavedPayment } from "@/lib/pay-client";
@@ -21,11 +21,11 @@ type Payment = {
   txHash: string | null;
 };
 
-type TopUpMethod = "APPLE_PAY" | "GOOGLE_PAY" | "CREDIT_DEBIT_CARD" | "BANK";
-type Provider = "stripe" | "coinbase" | "moonpay";
+type TopUpMethod = "CREDIT_DEBIT_CARD" | "BANK";
+type Provider = "stripe" | "moonpay" | "meld";
 /** Tried in this order: if one provider declines or fails, the next one gets the buyer's next attempt. */
-const PROVIDERS: Provider[] = ["stripe", "coinbase", "moonpay"];
-const PROVIDER_LABEL: Record<Provider, string> = { stripe: "Stripe", coinbase: "Coinbase", moonpay: "MoonPay" };
+const PROVIDERS: Provider[] = ["stripe", "moonpay", "meld"];
+const PROVIDER_LABEL: Record<Provider, string> = { stripe: "Stripe", moonpay: "MoonPay", meld: "another provider" };
 
 type Phase =
   | { name: "loading" }
@@ -55,18 +55,10 @@ const usd = (value: number) => value.toLocaleString("en-US", { style: "currency"
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const isCancel = (message: string) => /reject|denied|cancel|exited|closed|abort/i.test(message);
 
-/** Apple Pay on iPhone, iPad and Mac Safari; Google Pay elsewhere. */
-function walletPayFirst(): "APPLE_PAY" | "GOOGLE_PAY" {
-  if (typeof navigator === "undefined") return "GOOGLE_PAY";
-  const ua = navigator.userAgent;
-  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua));
-  return apple ? "APPLE_PAY" : "GOOGLE_PAY";
-}
-
 /**
  * Pay an order in USDC on Base. The buyer signs in (email, Google or their own
  * wallet); Privy creates a wallet for them if they have none. If it holds too
- * little USDC they top up (Apple Pay / Google Pay, card or bank), then confirm
+ * little USDC they top up (card or bank transfer), then confirm
  * one transfer to our wallet. The server marks the order paid only after it
  * finds that transfer on the blockchain.
  */
@@ -232,7 +224,7 @@ function UsdcPayInner({ reference, token, email, onPayByCard }: { reference: str
         setPhase({
           name: "recover",
           stage: "funding",
-          message: `This wallet holds less than ${usd(payment.amountUsd)} in USDC on ${network.label}. Add USDC to it, or sign out and continue with email to top up by Apple Pay, Google Pay, card or bank.`
+          message: `This wallet holds less than ${usd(payment.amountUsd)} in USDC on ${network.label}. Add USDC to it, or sign out and continue with email to top up by card or bank transfer.`
         });
         return;
       }
@@ -315,7 +307,6 @@ function UsdcPayInner({ reference, token, email, onPayByCard }: { reference: str
   }
 
   const amount = payment ? usd(payment.amountUsd) : "";
-  const walletFirst = walletPayFirst();
   const busy = phase.name === "funding" || phase.name === "sending" || phase.name === "verifying";
 
   return (
@@ -343,7 +334,7 @@ function UsdcPayInner({ reference, token, email, onPayByCard }: { reference: str
         <>
           <p className="mt-3 text-[13px] leading-relaxed text-ivory/65">
             {payment ? <>Total: <span className="text-ivory">{amount}</span> in USDC, a digital US dollar (1 USDC = $1). </> : null}
-            Sign in with your email or Google, then top up with Apple Pay, Google Pay, a card or your bank, or pay from your own crypto
+            Sign in with your email or Google, then top up with a debit or credit card or a bank transfer, or pay from your own crypto
             wallet.
           </p>
 
@@ -351,7 +342,6 @@ function UsdcPayInner({ reference, token, email, onPayByCard }: { reference: str
             <TopUpChoices
               needed={BigInt(payment.amountUnits)}
               have={phase.haveUnits}
-              walletFirst={walletFirst}
               onChoose={(method) => void topUp(method)}
             />
           ) : null}
@@ -377,7 +367,6 @@ function UsdcPayInner({ reference, token, email, onPayByCard }: { reference: str
               stage={phase.stage}
               nextProvider={PROVIDER_LABEL[provider]}
               lastMethod={lastMethod}
-              walletFirst={walletFirst}
               onRetryProvider={() => {
                 report({ stage: "recovery", outcome: "started", provider, paymentMethod: lastMethod ?? undefined });
                 if (lastMethod) void topUp(lastMethod);
@@ -416,7 +405,7 @@ function UsdcPayInner({ reference, token, email, onPayByCard }: { reference: str
 
           <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-ivory/40">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-champagne/70" />
-            Processed securely as USDC on Base via Privy and its payment partners (Stripe, Coinbase, MoonPay). Your order is marked paid
+            Processed securely as USDC on Base via Privy and its payment partners (Stripe, MoonPay and Meld). Your order is marked paid
             only when the payment is confirmed on the blockchain. We never ask you to send crypto to an address by message.
           </p>
           {authenticated && wallet ? (
@@ -434,14 +423,12 @@ function UsdcPayInner({ reference, token, email, onPayByCard }: { reference: str
 }
 
 const METHOD_LABEL: Record<TopUpMethod, string> = {
-  APPLE_PAY: "Apple Pay",
-  GOOGLE_PAY: "Google Pay",
   CREDIT_DEBIT_CARD: "Debit or credit card",
   BANK: "Bank transfer"
 };
 
 function MethodButton({ method, onChoose, hint, primary }: { method: TopUpMethod; onChoose: (m: TopUpMethod) => void; hint: string; primary?: boolean }) {
-  const Icon = method === "BANK" ? Landmark : method === "CREDIT_DEBIT_CARD" ? CreditCard : Smartphone;
+  const Icon = method === "BANK" ? Landmark : CreditCard;
   return (
     <button
       type="button"
@@ -457,8 +444,8 @@ function MethodButton({ method, onChoose, hint, primary }: { method: TopUpMethod
   );
 }
 
-/** Top-up choices, wallet pay first (fewest declines), and what is still needed after a partial top-up. */
-function TopUpChoices({ needed, have, walletFirst, onChoose }: { needed: bigint; have: bigint; walletFirst: "APPLE_PAY" | "GOOGLE_PAY"; onChoose: (m: TopUpMethod) => void }) {
+/** Top-up choices, and what is still needed after a partial top-up. */
+function TopUpChoices({ needed, have, onChoose }: { needed: bigint; have: bigint; onChoose: (m: TopUpMethod) => void }) {
   const remaining = Number(needed - have) / 1e6;
   return (
     <div className="mt-4 grid gap-2">
@@ -472,8 +459,7 @@ function TopUpChoices({ needed, have, walletFirst, onChoose }: { needed: bigint;
           <>Choose how to add <span className="text-ivory">{usd(remaining)}</span>:</>
         )}
       </p>
-      <MethodButton method={walletFirst} primary onChoose={onChoose} hint="Fastest and least likely to be declined. Confirms with Face ID or your fingerprint." />
-      <MethodButton method="CREDIT_DEBIT_CARD" onChoose={onChoose} hint="A debit card is approved more often than a credit card." />
+      <MethodButton method="CREDIT_DEBIT_CARD" primary onChoose={onChoose} hint="Fastest. A debit card is approved more often than a credit card." />
       <MethodButton method="BANK" onChoose={onChoose} hint="No card needed. Takes 1 to 3 business days; your order stays reserved." />
       <p className="text-[10.5px] leading-relaxed text-ivory/35">
         Large order? You can split it: top up part by one method and the rest by another. Everything collects in your own wallet and is
@@ -488,7 +474,6 @@ function Recovery(props: {
   stage: "funding" | "send" | "verify" | "login";
   nextProvider: string;
   lastMethod: TopUpMethod | null;
-  walletFirst: "APPLE_PAY" | "GOOGLE_PAY";
   onRetryProvider: () => void;
   onChooseMethod: (m: TopUpMethod) => void;
   onRetry: () => void;
@@ -507,14 +492,14 @@ function Recovery(props: {
             <Button type="button" variant="gold" onClick={props.onRetryProvider}>
               Try again with {props.nextProvider}
             </Button>
-            {(["APPLE_PAY", "GOOGLE_PAY", "CREDIT_DEBIT_CARD", "BANK"] as TopUpMethod[])
-              .filter((method) => method !== props.lastMethod && (method === props.walletFirst || (method !== "APPLE_PAY" && method !== "GOOGLE_PAY")))
+            {(["CREDIT_DEBIT_CARD", "BANK"] as TopUpMethod[])
+              .filter((method) => method !== props.lastMethod)
               .map((method) => (
                 <MethodButton
                   key={method}
                   method={method}
                   onChoose={props.onChooseMethod}
-                  hint={method === "BANK" ? "No card needed. Takes 1 to 3 business days." : method === "CREDIT_DEBIT_CARD" ? "Try a debit card, or a different card." : "Usually approved first time."}
+                  hint={method === "BANK" ? "No card needed. Takes 1 to 3 business days." : "Try a debit card, or a different card."}
                 />
               ))}
           </>

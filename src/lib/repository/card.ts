@@ -88,7 +88,7 @@ export async function startCardPayment(input: { reference: string; email?: strin
       currency,
       reference: providerReference,
       callback_url: `${siteOrigin()}/pay/${order.reference}?card=return`,
-      channels: ["card", "apple_pay"],
+      channels: ["card"],
       metadata: { order_reference: order.reference, test: input.test, cancel_action: `${siteOrigin()}/pay/${order.reference}?card=cancelled` }
     })
   });

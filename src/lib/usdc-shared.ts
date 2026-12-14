@@ -2,7 +2,7 @@
  * USDC checkout: settings and pure helpers shared by the browser and the server.
  *
  * Buyers in the US and Europe can pay in USDC on Base. They sign in with
- * Privy, top up with a card or Apple Pay if needed, and send USDC from their
+ * Privy, top up with a card or bank transfer if needed, and send USDC from their
  * own wallet to ours. The server marks an order paid only after it finds that
  * transfer on the blockchain (see usdc-verify.ts).
  */
@@ -37,13 +37,13 @@ export const USDC_NETWORKS: Record<
 
 /** The payment method name stored on orders. */
 export const USDC_METHOD_ID = "usdc";
-export const USDC_METHOD_NAME = "USDC (card, Apple Pay or crypto wallet)";
+export const USDC_METHOD_NAME = "USDC (card, bank transfer or crypto wallet)";
 export const USDC_METHOD_INSTRUCTIONS =
-  "Pay now in USDC, a digital US dollar. No crypto needed: top up with a card or Apple Pay, or pay from your own wallet. Processed securely as USDC on Base via Privy and Stripe.";
+  "Pay now in USDC, a digital US dollar. No crypto needed: top up with a card or bank transfer, or pay from your own wallet. Processed securely as USDC on Base via Privy (Stripe, MoonPay).";
 
 /** Card checkout (Paystack): a normal electronics purchase as far as the bank is concerned. */
 export const CARD_METHOD_ID = "card";
-export const CARD_METHOD_NAME = "Card (Visa, Mastercard, Amex, Apple Pay)";
+export const CARD_METHOD_NAME = "Card (Visa, Mastercard, Amex)";
 export const CARD_METHOD_INSTRUCTIONS =
   "Pay now by card on our secure Paystack checkout. Your bank sees a normal purchase from MAHANDI TECH SUPPLIERS.";
 
