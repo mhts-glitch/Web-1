@@ -4,24 +4,24 @@ Buyers whose IP is in the United States, the EU/EEA, the UK or Switzerland, on U
 pricing, buying outright, see two extra options at checkout. Everyone else keeps the
 existing options.
 
-- **Card (Visa, Mastercard, Amex, Apple Pay)**: Paystack's secure checkout. The bank sees
+- **Card (Visa, Mastercard, Amex)**: Paystack's secure checkout. The bank sees
   a normal purchase from MAHANDI TECH SUPPLIERS. This is offered first because it is
   declined least.
-- **USDC (card, Apple Pay or crypto wallet)**: Privy. The buyer tops up a wallet with
-  Apple Pay / Google Pay, a card or a bank transfer, then pays in USDC on Base.
+- **USDC (card, bank transfer or crypto wallet)**: Privy. The buyer tops up a wallet with
+  a card or a bank transfer, then pays in USDC on Base.
 
 After reserving, the buyer can switch between the two at any time, so a declined card
 never ends the sale.
 
 ## Avoiding declines (what the checkout does)
 
-1. Card checkout through Paystack, with Apple Pay.
+1. Card checkout through Paystack.
 2. USDC top-up by bank transfer as well as card (1–3 business days; the order stays reserved).
-3. Apple Pay offered first on Apple devices, Google Pay on others.
-4. If a top-up fails, the next attempt goes to another provider: Stripe → Coinbase → MoonPay.
+3. Apple Pay and Google Pay are off for now (not enabled on Privy or Paystack yet).
+4. If a top-up fails, the next attempt goes to another provider: Stripe → MoonPay → Meld (Meld once Privy approves it for production).
 5. A recovery panel after any failure: try another provider or method, pay by card
    instead, or message us on WhatsApp.
-6. Tips before paying: debit cards and Apple Pay are approved most, expect a bank
+6. Tips before paying: debit cards are approved most, expect a bank
    approval step, use your own card from your own country, and the exact total and fees.
 7. The buyer's email is filled in for sign-in and the card receipt.
 8. A partly funded wallet shows what is still needed, so a large order can be split
@@ -51,7 +51,7 @@ expected currency.
      secret key (`sk_test_…`).
    - Settings → API Keys & Webhooks → Webhook URL (live and test):
      `https://mahanditech.co.ke/api/payments/card/webhook`
-   - Ask Paystack to enable **USD** and **international cards** (and Apple Pay). Until USD is
+   - Ask Paystack to enable **USD** and **international cards** . Until USD is
      on, set `PAYSTACK_CURRENCY=KES` to charge in shillings.
 3. **Vercel → Environment Variables:** `PAYSTACK_SECRET_KEY`, `PAYSTACK_TEST_SECRET_KEY`,
    `PAYSTACK_CURRENCY`, `USDC_RECEIVING_ADDRESS` (your USDC address on **Base**),
@@ -60,10 +60,9 @@ expected currency.
    - Allowed domains: `mahanditech.co.ke` and `www.mahanditech.co.ke`.
    - Login methods: Email, Google, External wallets.
    - Embedded wallets: Ethereum, create for users without wallets.
-   - Funding / Add funds: enable the fiat onramp (card, Apple Pay, Google Pay, bank) for
-     **USDC on Base**, with Stripe, Coinbase and MoonPay as providers, and sandbox for testing.
+   - Funding / Add funds: enable card onramps for
+     **USDC on Base**, with Stripe, MoonPay and Meld as providers, and sandbox for testing.
    - Gas sponsorship: enable for **Base** and **Base Sepolia**.
-   - Apple Pay: ask Privy support to whitelist the domain.
 5. Check **Admin → Payments → Setup** shows everything ready.
 
 ## Testing from anywhere (Kenya included)
