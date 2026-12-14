@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createOrderSchema } from "@/lib/validation";
-import { createOrderIntent } from "@/lib/repository/orders";
+import { createOrderIntent, updateOrderStatus } from "@/lib/repository/orders";
 import { getActiveBonus, markBonusUsed } from "@/lib/repository/spin";
 import { getPromoConfig } from "@/lib/repository/promotions";
 import { formatMoney } from "@/lib/currency";
@@ -11,6 +11,8 @@ import { trackRateLimit } from "@/lib/rate-limit";
 import { buildOrderMessage, whatsappUrl } from "@/lib/whatsapp";
 import { COMPANY, getCountry } from "@/lib/constants";
 import { classifyOrderFailure, orderFailureStatus } from "@/lib/order-failures";
+import { USDC_METHOD_NAME, usdToUnits, usdcRegionAllowed } from "@/lib/usdc-shared";
+import { createUsdcPayment, isUsdcConfigured } from "@/lib/repository/usdc";
 
 export const runtime = "nodejs";
 
@@ -33,6 +35,22 @@ export async function POST(request: Request) {
   const bonus = await getActiveBonus(user?.id).catch(() => null);
   const unitsPerUsd = rates.rates[region.currency] ?? 1;
 
+  // USDC is offered only to US and European visitors on USD pricing, for
+  // outright purchases. The browser hides it elsewhere; this is the real check.
+  const payingUsdc = payload.paymentMethod === USDC_METHOD_NAME;
+  if (payingUsdc) {
+    const allowed =
+      isUsdcConfigured() &&
+      usdcRegionAllowed({ ipCountry: region.ipCountry, currency: region.currency }) &&
+      payload.items.every((item) => item.purchaseType === "full");
+    if (!allowed) {
+      return NextResponse.json(
+        { ok: false, error: "USDC payment is not available for this order. Please choose another payment method." },
+        { status: 400 }
+      );
+    }
+  }
+
   try {
     const { order, items } = await createOrderIntent({
       data: payload,
@@ -43,6 +61,19 @@ export async function POST(request: Request) {
       promoConfig,
       bonus
     });
+    let usdcToken: string | null = null;
+    if (payingUsdc) {
+      try {
+        usdcToken = await createUsdcPayment({ orderId: order.id, reference: order.reference, expectedUnits: usdToUnits(order.totalLocal) });
+      } catch (error) {
+        console.error("[mahandi] could not open USDC payment for %s", order.reference, error);
+        await updateOrderStatus(order.reference, "cancelled", "USDC payment could not be opened").catch(() => undefined);
+        return NextResponse.json(
+          { ok: false, error: "USDC payment is unavailable right now. Please choose another payment method." },
+          { status: 503 }
+        );
+      }
+    }
     if (user && order.discountDetails?.bonusPercent) await markBonusUsed(user.id);
 
     const details = order.discountDetails;
@@ -84,6 +115,7 @@ export async function POST(request: Request) {
         status: order.status,
         discountUsdCents: order.discountUsdCents ?? 0
       },
+      usdc: usdcToken ? { token: usdcToken } : undefined,
       whatsappUrl: whatsappUrl(whatsappText),
       whatsappText,
       callUrl: COMPANY.callUrl

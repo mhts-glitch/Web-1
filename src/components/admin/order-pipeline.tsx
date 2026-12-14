@@ -160,6 +160,25 @@ export function OrderPipeline({ orders }: { orders: OrderIntent[] }) {
                 </div>
               ))}
             </dl>
+            {selected.trackingNote ? (
+              <p className="mt-4 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.05] p-3 text-[12px] leading-relaxed text-emerald-100/75">
+                {selected.trackingNote.includes("https://basescan.org/tx/") ? (
+                  <>
+                    {selected.trackingNote.split(" Transaction:")[0]}{" "}
+                    <a
+                      href={selected.trackingNote.slice(selected.trackingNote.indexOf("https://basescan.org/tx/"))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-champagne underline-offset-4 hover:underline"
+                    >
+                      View transaction
+                    </a>
+                  </>
+                ) : (
+                  selected.trackingNote
+                )}
+              </p>
+            ) : null}
             {selected.notes ? (
               <p className="mt-4 rounded-xl border border-white/8 bg-white/[0.02] p-3 text-[12px] text-ivory/55">{selected.notes}</p>
             ) : null}

@@ -10,6 +10,8 @@ export type OrderSummary = {
 export type OrderConfirmation = OrderSummary & {
   whatsappUrl: string;
   whatsappText: string;
+  /** Secret that lets this browser pay the order in USDC; only for USDC orders. */
+  usdcToken?: string;
 };
 
 type OrderResponseBody = {
@@ -18,6 +20,7 @@ type OrderResponseBody = {
   order?: Partial<OrderSummary>;
   whatsappUrl?: string;
   whatsappText?: string;
+  usdc?: { token?: string };
 };
 
 /**
@@ -47,7 +50,8 @@ export function readOrderResponse(
       totalUsdCents: data.order?.totalUsdCents ?? fallback.totalUsdCents,
       currency: data.order?.currency ?? fallback.currency,
       whatsappUrl: data.whatsappUrl ?? "",
-      whatsappText: data.whatsappText ?? ""
+      whatsappText: data.whatsappText ?? "",
+      ...(typeof data.usdc?.token === "string" ? { usdcToken: data.usdc.token } : {})
     }
   };
 }
