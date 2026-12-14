@@ -1,25 +1,31 @@
 import "server-only";
+import { logPaymentEvent } from "./payments";
 import { timingSafeEqual } from "node:crypto";
 import { createPublicClient, http } from "viem";
-import { base } from "viem/chains";
+import { base, baseSepolia } from "viem/chains";
 import { getSupabaseAdminClient } from "../supabase/admin";
 import { hashToken, newGuestToken } from "../live-chat-shared";
 import { checkUsdcPayment } from "../usdc-check";
-import { isEvmAddress, isTxHash, unitsToUsd, USDC_EXPLORER_TX, USDC_TOKEN_ADDRESS, USDC_CHAIN_ID } from "../usdc-shared";
+import { isEvmAddress, isTxHash, unitsToUsd, USDC_NETWORKS, type UsdcNetwork } from "../usdc-shared";
 
-/** Our USDC receiving wallet on Base. Set USDC_RECEIVING_ADDRESS in Vercel. */
-export function getReceivingAddress(): `0x${string}` | null {
-  const value = process.env.USDC_RECEIVING_ADDRESS?.trim();
+/**
+ * Our USDC receiving wallet. Real payments: USDC_RECEIVING_ADDRESS (on Base).
+ * Test payments: USDC_TEST_RECEIVING_ADDRESS, or the same address (on Base Sepolia).
+ */
+export function getReceivingAddress({ test = false }: { test?: boolean } = {}): `0x${string}` | null {
+  const value = (test ? process.env.USDC_TEST_RECEIVING_ADDRESS?.trim() || process.env.USDC_RECEIVING_ADDRESS : process.env.USDC_RECEIVING_ADDRESS)?.trim();
   return isEvmAddress(value) ? value : null;
 }
 
 /** The USDC option is offered only once the wallet and the database are set up. */
-export function isUsdcConfigured() {
-  return Boolean(getReceivingAddress() && getSupabaseAdminClient());
+export function isUsdcConfigured({ test = false }: { test?: boolean } = {}) {
+  return Boolean(getReceivingAddress({ test }) && getSupabaseAdminClient());
 }
 
-function chainClient() {
-  return createPublicClient({ chain: base, transport: http(process.env.BASE_RPC_URL || undefined) });
+function chainClient(network: UsdcNetwork) {
+  return network === "base-sepolia"
+    ? createPublicClient({ chain: baseSepolia, transport: http(process.env.BASE_SEPOLIA_RPC_URL || undefined) })
+    : createPublicClient({ chain: base, transport: http(process.env.BASE_RPC_URL || undefined) });
 }
 
 type PaymentRow = {
@@ -29,6 +35,8 @@ type PaymentRow = {
   token_hash: string;
   expected_units: string;
   receiving_address: string;
+  network: UsdcNetwork;
+  test: boolean;
   payer_address: string | null;
   payer_registered_at: string | null;
   tx_hash: string | null;
@@ -37,8 +45,10 @@ type PaymentRow = {
 
 export type UsdcPaymentDetails = {
   to: `0x${string}`;
-  token: typeof USDC_TOKEN_ADDRESS;
-  chainId: typeof USDC_CHAIN_ID;
+  token: `0x${string}`;
+  chainId: number;
+  network: UsdcNetwork;
+  test: boolean;
   amountUnits: string;
   amountUsd: number;
   status: PaymentRow["status"];
@@ -48,8 +58,10 @@ export type UsdcPaymentDetails = {
 function details(row: PaymentRow): UsdcPaymentDetails {
   return {
     to: row.receiving_address as `0x${string}`,
-    token: USDC_TOKEN_ADDRESS,
-    chainId: USDC_CHAIN_ID,
+    token: USDC_NETWORKS[row.network].token,
+    chainId: USDC_NETWORKS[row.network].chainId,
+    network: row.network,
+    test: row.test,
     amountUnits: String(row.expected_units),
     amountUsd: unitsToUsd(BigInt(row.expected_units)),
     status: row.status,
@@ -58,9 +70,10 @@ function details(row: PaymentRow): UsdcPaymentDetails {
 }
 
 /** Called when an order chooses USDC. Returns the secret the buyer's browser needs to pay it. */
-export async function createUsdcPayment(input: { orderId: string; reference: string; expectedUnits: bigint }) {
+export async function createUsdcPayment(input: { orderId: string; reference: string; expectedUnits: bigint; test?: boolean }) {
   const admin = getSupabaseAdminClient();
-  const to = getReceivingAddress();
+  const test = Boolean(input.test);
+  const to = getReceivingAddress({ test });
   if (!admin || !to) throw new Error("USDC payments are not configured");
   const token = newGuestToken();
   const { error } = await admin.from("usdc_payments").insert({
@@ -68,7 +81,9 @@ export async function createUsdcPayment(input: { orderId: string; reference: str
     reference: input.reference,
     token_hash: hashToken(token),
     expected_units: input.expectedUnits.toString(),
-    receiving_address: to
+    receiving_address: to,
+    network: test ? "base-sepolia" : "base",
+    test
   });
   if (error) throw new Error(`usdc_payments insert failed: ${error.message}`);
   return token;
@@ -145,7 +160,8 @@ export async function verifyUsdcPayment(reference: string, token: string, txHash
     return { state: "rejected", reason: "This payment has already been used for another order." };
   }
 
-  const client = chainClient();
+  const network = USDC_NETWORKS[row.network];
+  const client = chainClient(row.network);
   let receipt;
   try {
     receipt = await client.getTransactionReceipt({ hash });
@@ -163,10 +179,12 @@ export async function verifyUsdcPayment(reference: string, token: string, txHash
     merchant: row.receiving_address,
     payer: row.payer_address,
     registeredAt: Math.floor(new Date(row.payer_registered_at).getTime() / 1000),
-    expectedUnits: BigInt(row.expected_units)
+    expectedUnits: BigInt(row.expected_units),
+    token: network.token
   });
 
   if (result.state === "rejected") {
+    await logPaymentEvent({ reference, method: "usdc", stage: "verify", outcome: "failed", reason: result.reason, test: row.test });
     // Free the order to be paid by a correct transaction.
     await admin.from("usdc_payments").update({ status: "awaiting", tx_hash: null, updated_at: new Date().toISOString() }).eq("id", row.id).neq("status", "confirmed");
     return result;
@@ -201,11 +219,12 @@ export async function verifyUsdcPayment(reference: string, token: string, txHash
       status: "paid",
       final_paid_amount: paidUsd,
       final_paid_currency: "USD",
-      tracking_note: `Paid ${paidUsd.toFixed(2)} USDC on Base. Transaction: ${USDC_EXPLORER_TX}${hash}`,
+      tracking_note: `${row.test ? "TEST payment (no real money): " : ""}Paid ${paidUsd.toFixed(2)} USDC on ${network.label}. Transaction: ${network.explorerTx}${hash}`,
       updated_at: now
     })
     .eq("id", row.order_id);
   // The order_status_audit trigger records the change to "paid" in order_status_history.
+  await logPaymentEvent({ reference, method: "usdc", stage: "paid", outcome: "succeeded", provider: network.label, test: row.test });
 
   return { state: "confirmed", payment: details({ ...row, status: "confirmed", tx_hash: hash }) };
 }

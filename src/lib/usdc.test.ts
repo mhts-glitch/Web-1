@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkUsdcPayment, TRANSFER_TOPIC, type PaymentCheckInput } from "./usdc-check";
 import { encodeUsdcTransfer, unitsToUsd, usdToUnits, usdcRegionAllowed, USDC_TOKEN_ADDRESS } from "./usdc-shared";
 
@@ -101,5 +101,61 @@ describe("checkUsdcPayment", () => {
 
   it("matches addresses regardless of letter case", () => {
     expect(checkUsdcPayment(input({ merchant: MERCHANT.toUpperCase().replace("0X", "0x"), payer: PAYER })).state).toBe("confirmed");
+  });
+});
+
+describe("online payment helpers", () => {
+  it("uses the local total for USD orders and the USD equivalent otherwise", async () => {
+    const { orderUsdAmount } = await import("./usdc-shared");
+    expect(orderUsdAmount({ currency: "USD", totalLocal: 1299, totalUsdCents: 129900 })).toBe(1299);
+    expect(orderUsdAmount({ currency: "KES", totalLocal: 168000, totalUsdCents: 129900 })).toBe(1299);
+  });
+
+  it("knows which method names pay online", async () => {
+    const { isOnlineMethod, CARD_METHOD_NAME, USDC_METHOD_NAME } = await import("./usdc-shared");
+    expect(isOnlineMethod(CARD_METHOD_NAME)).toBe(true);
+    expect(isOnlineMethod(USDC_METHOD_NAME)).toBe(true);
+    expect(isOnlineMethod("M-Pesa")).toBe(false);
+  });
+
+  it("rejects mainnet USDC when the payment is on the test network", async () => {
+    const { checkUsdcPayment, TRANSFER_TOPIC } = await import("./usdc-check");
+    const { USDC_NETWORKS, USDC_TOKEN_ADDRESS } = await import("./usdc-shared");
+    const merchant = "0x1111111111111111111111111111111111111111";
+    const payer = "0x2222222222222222222222222222222222222222";
+    const pad = (address: string) => `0x${address.slice(2).padStart(64, "0")}` as `0x${string}`;
+    const log = (address: string) => ({
+      address: address as `0x${string}`,
+      topics: [TRANSFER_TOPIC, pad(payer), pad(merchant)] as [`0x${string}`, ...`0x${string}`[]],
+      data: `0x${(1_000_000n).toString(16).padStart(64, "0")}` as `0x${string}`
+    });
+    const base = {
+      latestBlock: 110n,
+      blockTimestamp: 2000n,
+      merchant: merchant as `0x${string}`,
+      payer: payer as `0x${string}`,
+      registeredAt: 1990,
+      expectedUnits: 1_000_000n,
+      token: USDC_NETWORKS["base-sepolia"].token
+    };
+    expect(checkUsdcPayment({ ...base, receipt: { status: "success", blockNumber: 100n, logs: [log(USDC_TOKEN_ADDRESS)] } }).state).toBe("rejected");
+    expect(checkUsdcPayment({ ...base, receipt: { status: "success", blockNumber: 100n, logs: [log(USDC_NETWORKS["base-sepolia"].token)] } }).state).toBe("confirmed");
+  });
+});
+
+describe("Paystack webhook signature", () => {
+  it("accepts only bodies signed with our secret key", async () => {
+    vi.doMock("server-only", () => ({}));
+    process.env.PAYSTACK_SECRET_KEY = "sk_live_example";
+    process.env.PAYSTACK_TEST_SECRET_KEY = "sk_test_example";
+    const { createHmac } = await import("node:crypto");
+    const { verifyWebhookSignature } = await import("./repository/card");
+    const body = JSON.stringify({ event: "charge.success", data: { reference: "MTS-ORD-2026-ABCDEFGH-1A2B3C" } });
+    const sign = (key: string) => createHmac("sha512", key).update(body).digest("hex");
+    expect(verifyWebhookSignature(body, sign("sk_live_example"))).toEqual({ test: false });
+    expect(verifyWebhookSignature(body, sign("sk_test_example"))).toEqual({ test: true });
+    expect(verifyWebhookSignature(body, sign("sk_live_wrong"))).toBeNull();
+    expect(verifyWebhookSignature(`${body} `, sign("sk_live_example"))).toBeNull();
+    expect(verifyWebhookSignature(body, null)).toBeNull();
   });
 });

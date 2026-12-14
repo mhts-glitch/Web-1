@@ -12,6 +12,8 @@ export type OrderConfirmation = OrderSummary & {
   whatsappText: string;
   /** Secret that lets this browser pay the order in USDC; only for USDC orders. */
   usdcToken?: string;
+  /** Set for orders paid online (card or USDC) on this site. */
+  online?: { method: "card" | "usdc"; card: boolean; test: boolean };
 };
 
 type OrderResponseBody = {
@@ -21,6 +23,7 @@ type OrderResponseBody = {
   whatsappUrl?: string;
   whatsappText?: string;
   usdc?: { token?: string };
+  online?: { method?: string; card?: boolean; test?: boolean };
 };
 
 /**
@@ -51,7 +54,10 @@ export function readOrderResponse(
       currency: data.order?.currency ?? fallback.currency,
       whatsappUrl: data.whatsappUrl ?? "",
       whatsappText: data.whatsappText ?? "",
-      ...(typeof data.usdc?.token === "string" ? { usdcToken: data.usdc.token } : {})
+      ...(typeof data.usdc?.token === "string" ? { usdcToken: data.usdc.token } : {}),
+      ...(data.online && (data.online.method === "card" || data.online.method === "usdc")
+        ? { online: { method: data.online.method, card: Boolean(data.online.card), test: Boolean(data.online.test) } }
+        : {})
     }
   };
 }

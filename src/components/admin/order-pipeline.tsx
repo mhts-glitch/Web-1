@@ -162,11 +162,11 @@ export function OrderPipeline({ orders }: { orders: OrderIntent[] }) {
             </dl>
             {selected.trackingNote ? (
               <p className="mt-4 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.05] p-3 text-[12px] leading-relaxed text-emerald-100/75">
-                {selected.trackingNote.includes("https://basescan.org/tx/") ? (
+                {/ Transaction: https:\/\/[a-z.]*basescan\.org\/tx\/0x[0-9a-f]{64}$/i.test(selected.trackingNote) ? (
                   <>
                     {selected.trackingNote.split(" Transaction:")[0]}{" "}
                     <a
-                      href={selected.trackingNote.slice(selected.trackingNote.indexOf("https://basescan.org/tx/"))}
+                      href={selected.trackingNote.split(" Transaction: ")[1]}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-champagne underline-offset-4 hover:underline"

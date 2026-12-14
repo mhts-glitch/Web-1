@@ -22,6 +22,8 @@ export type PaymentCheckInput = {
   /** When the buyer registered that wallet for this order (unix seconds). */
   registeredAt: number;
   expectedUnits: bigint;
+  /** USDC contract on the payment's network (defaults to Base mainnet). */
+  token?: string;
 };
 
 export type PaymentCheckResult =
@@ -43,10 +45,11 @@ export function checkUsdcPayment(input: PaymentCheckInput): PaymentCheckResult {
 
   const merchant = input.merchant.toLowerCase();
   const payer = input.payer.toLowerCase();
+  const token = (input.token ?? USDC_TOKEN_ADDRESS).toLowerCase();
   let paid = 0n;
   let toUs = 0n;
   for (const log of input.receipt.logs) {
-    if (log.address.toLowerCase() !== USDC_TOKEN_ADDRESS.toLowerCase()) continue; // look-alike tokens are ignored
+    if (log.address.toLowerCase() !== token) continue; // look-alike tokens are ignored
     if (log.topics[0]?.toLowerCase() !== TRANSFER_TOPIC) continue;
     if (topicAddress(log.topics[2]) !== merchant) continue;
     const value = BigInt(log.data === "0x" ? 0 : log.data);
@@ -54,7 +57,7 @@ export function checkUsdcPayment(input: PaymentCheckInput): PaymentCheckResult {
     if (topicAddress(log.topics[1]) === payer) paid += value;
   }
 
-  if (toUs === 0n) return { state: "rejected", reason: "This transaction does not send USDC on Base to MAHANDI." };
+  if (toUs === 0n) return { state: "rejected", reason: "This transaction does not send USDC to MAHANDI on this network." };
   if (paid === 0n) return { state: "rejected", reason: "This payment came from a different wallet than the one used for this order." };
   if (Number(input.blockTimestamp) + CLOCK_SKEW_SECONDS < input.registeredAt) {
     return { state: "rejected", reason: "This payment was sent before this order's payment started." };

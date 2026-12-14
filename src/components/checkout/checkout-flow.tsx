@@ -21,24 +21,26 @@ import { OrderProgress } from "@/components/order/order-progress";
 import { ContactChannels } from "@/components/checkout/contact-channels";
 import { track } from "@/lib/analytics-client";
 import { cn } from "@/lib/utils";
-import dynamic from "next/dynamic";
-import { USDC_METHOD_ID, USDC_METHOD_INSTRUCTIONS, USDC_METHOD_NAME } from "@/lib/usdc-shared";
-
-// Privy's SDK loads only for buyers who choose USDC.
-const UsdcPay = dynamic(() => import("@/components/checkout/usdc-pay").then((module) => module.UsdcPay), {
-  ssr: false,
-  loading: () => <div className="h-40 animate-pulse rounded-2xl border border-white/10 bg-white/[0.02]" />
-});
+import {
+  CARD_METHOD_ID,
+  CARD_METHOD_INSTRUCTIONS,
+  CARD_METHOD_NAME,
+  USDC_METHOD_ID,
+  USDC_METHOD_INSTRUCTIONS,
+  USDC_METHOD_NAME
+} from "@/lib/usdc-shared";
+import { savePayment } from "@/lib/pay-client";
+import { OnlinePay } from "@/components/checkout/online-pay";
 
 type Stage = "bag" | "details" | "reserved";
 
 export function CheckoutFlow({
   user,
-  usdcAvailable = false
+  payOptions = { usdc: false, card: false, test: false }
 }: {
   user: { fullName: string; email: string; phone: string | null } | null;
-  /** True when the server found this visitor in the US or Europe and USDC is configured. */
-  usdcAvailable?: boolean;
+  /** Online payment the server allows here: US/Europe visitors, or an admin in test mode. */
+  payOptions?: { usdc: boolean; card: boolean; test: boolean };
 }) {
   const cart = useCartStore();
   const { country, city, currency, rates, markupBps, price, convert, setCountry, setCity } = useRegion();
@@ -81,16 +83,25 @@ export function CheckoutFlow({
       quantity: line.quantity
     }))
   );
-  // USDC: US/Europe visitors on USD pricing, outright purchases only.
-  const offerUsdc = usdcAvailable && currency === "USD" && cart.items.length > 0 && cart.items.every((item) => item.purchaseType === "full");
-  const paymentMethods = offerUsdc
-    ? [...country.paymentMethods, { id: USDC_METHOD_ID, name: USDC_METHOD_NAME, instructions: USDC_METHOD_INSTRUCTIONS }]
-    : country.paymentMethods;
+  // Online payment: US/Europe visitors on USD pricing (or an admin testing), outright purchases only.
+  const onlineEligible =
+    (payOptions.test || currency === "USD") && cart.items.length > 0 && cart.items.every((item) => item.purchaseType === "full");
+  const offerCard = payOptions.card && onlineEligible;
+  const offerUsdc = payOptions.usdc && onlineEligible;
+  const paymentMethods = [
+    ...(offerCard ? [{ id: CARD_METHOD_ID, name: CARD_METHOD_NAME, instructions: CARD_METHOD_INSTRUCTIONS }] : []),
+    ...(offerUsdc ? [{ id: USDC_METHOD_ID, name: USDC_METHOD_NAME, instructions: USDC_METHOD_INSTRUCTIONS }] : []),
+    ...country.paymentMethods
+  ];
   const payingUsdc = form.paymentMethod === USDC_METHOD_ID;
-  // Drop the USDC choice if it stops applying (region or bag changed).
+  const payingCard = form.paymentMethod === CARD_METHOD_ID;
+  const payingOnline = payingUsdc || payingCard;
+  // Drop an online choice if it stops applying (region or bag changed).
   useEffect(() => {
-    if (payingUsdc && !offerUsdc) setForm((prev) => ({ ...prev, paymentMethod: country.paymentMethods[0]?.id ?? "" }));
-  }, [payingUsdc, offerUsdc, country]);
+    if ((payingUsdc && !offerUsdc) || (payingCard && !offerCard)) {
+      setForm((prev) => ({ ...prev, paymentMethod: country.paymentMethods[0]?.id ?? "" }));
+    }
+  }, [payingUsdc, offerUsdc, payingCard, offerCard, country]);
   const unitFor = (index: number, fallback: number) => discount.lines[index]?.unitUsdCents ?? fallback;
   const listSubtotalUsd = discount.listSubtotalUsdCents;
   const subtotalUsd = discount.discountedSubtotalUsdCents;
@@ -100,6 +111,10 @@ export function CheckoutFlow({
   async function submitOrder() {
     if (!form.fullName || !form.phone || !form.city) {
       toast.error("Please complete your name, phone, and city.");
+      return;
+    }
+    if (payingCard && !/^\S+@\S+\.\S+$/.test(form.email)) {
+      toast.error("Please enter your email address to pay by card. Your receipt is sent there.");
       return;
     }
     setBusy(true);
@@ -136,9 +151,14 @@ export function CheckoutFlow({
       if (!outcome.ok) {
         throw new Error(outcome.error ?? "Order could not be created");
       }
-      if (outcome.order.usdcToken) {
-        const { rememberUsdcOrder } = await import("@/components/checkout/usdc-pay");
-        rememberUsdcOrder(outcome.order.reference, outcome.order.usdcToken);
+      if (outcome.order.online) {
+        savePayment(outcome.order.reference, {
+          token: outcome.order.usdcToken,
+          email: form.email || undefined,
+          card: outcome.order.online.card,
+          method: outcome.order.online.method,
+          test: outcome.order.online.test
+        });
       }
       setResult(outcome.order);
       if (discount.bonusDiscountUsdCents > 0) promos.setBonus(null); // single-use
@@ -168,13 +188,21 @@ export function CheckoutFlow({
           <p className="eyebrow mt-6">Order intent reserved</p>
           <h1 className="display mt-3 text-[clamp(1.8rem,4vw,2.6rem)]">Reference {result.reference}</h1>
           <p className="mt-4 text-[14px] leading-relaxed text-ivory/55">
-            {result.usdcToken
+            {result.online
               ? "Your configuration and price are now saved. Complete your payment below; we then confirm delivery with you on WhatsApp."
               : "Your configuration and price are now saved. Nothing has been charged. Send the summary to our team on WhatsApp to confirm payment instructions and delivery — or call us directly."}
           </p>
-          {result.usdcToken ? (
+          {result.online ? (
             <div className="mt-6">
-              <UsdcPay reference={result.reference} token={result.usdcToken} />
+              <OnlinePay
+                reference={result.reference}
+                usdcToken={result.usdcToken}
+                card={result.online.card}
+                email={form.email || undefined}
+                amountUsd={result.currency === "USD" ? result.totalLocal : result.totalUsdCents / 100}
+                initial={result.online.method}
+                test={result.online.test}
+              />
               <p className="mt-2 text-[11px] text-ivory/35">
                 You can also finish later at{" "}
                 <Link href={`/pay/${result.reference}`} className="text-champagne/80 hover:text-champagne">
@@ -234,7 +262,7 @@ export function CheckoutFlow({
 
           <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-[11.5px] leading-relaxed text-amber-100/70">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-            {result.usdcToken
+            {result.online
               ? `Pay only through the button above. We never ask you to send crypto to an address by WhatsApp, email or phone. Questions: ${COMPANY.phoneDisplay}.`
               : `Only pay after our team confirms the recipient details on ${COMPANY.phoneDisplay}. We never ask for your PIN or OTP.`}
           </div>
@@ -436,7 +464,7 @@ export function CheckoutFlow({
                 />
               </div>
               <div>
-                <Label htmlFor="email">Email (optional)</Label>
+                <Label htmlFor="email">Email {payingCard ? "(for your card receipt)" : "(optional)"}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -520,8 +548,8 @@ export function CheckoutFlow({
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-[11.5px] leading-relaxed text-ivory/45">
               {country.customsNote}{" "}
-              {payingUsdc
-                ? "You will pay in USDC on the next screen, right after your order is reserved."
+              {payingOnline
+                ? `You pay ${payingCard ? "by card" : "in USDC"} on the next screen, right after your order is reserved. If your bank declines, you can switch to another way to pay there without starting over.`
                 : "No card is charged on this site. You will receive verified payment instructions from our team after submission."}
             </div>
 

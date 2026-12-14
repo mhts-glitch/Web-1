@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 import { CheckoutFlow } from "@/components/checkout/checkout-flow";
 import { getSessionUser } from "@/lib/auth";
 import { getServerRegion } from "@/lib/region";
-import { usdcRegionAllowed } from "@/lib/usdc-shared";
-import { isUsdcConfigured } from "@/lib/repository/usdc";
+import { getPaymentOptions } from "@/lib/repository/payments";
 
 export const metadata: Metadata = { title: "Your bag" };
 
 export default async function CartPage() {
   const user = await getSessionUser();
   const region = await getServerRegion({ profileCountry: user?.countryCode });
-  // Offered by IP country (US and Europe); the orders API checks again.
-  const usdcAvailable = isUsdcConfigured() && usdcRegionAllowed({ ipCountry: region.ipCountry, currency: region.currency });
+  // Offered by IP country (US and Europe), or anywhere to an admin in test mode; the orders API checks again.
+  const payOptions = await getPaymentOptions({ user, ipCountry: region.ipCountry, currency: region.currency });
   return (
     <div className="pt-[68px]">
       <div className="container-luxury py-12">
@@ -24,7 +23,7 @@ export default async function CartPage() {
         <div className="mt-10">
           <CheckoutFlow
             user={user ? { fullName: user.fullName, email: user.email, phone: user.phone ?? null } : null}
-            usdcAvailable={usdcAvailable}
+            payOptions={payOptions}
           />
         </div>
       </div>

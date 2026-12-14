@@ -11,8 +11,9 @@ import { trackRateLimit } from "@/lib/rate-limit";
 import { buildOrderMessage, whatsappUrl } from "@/lib/whatsapp";
 import { COMPANY, getCountry } from "@/lib/constants";
 import { classifyOrderFailure, orderFailureStatus } from "@/lib/order-failures";
-import { USDC_METHOD_NAME, usdToUnits, usdcRegionAllowed } from "@/lib/usdc-shared";
-import { createUsdcPayment, isUsdcConfigured } from "@/lib/repository/usdc";
+import { CARD_METHOD_NAME, TEST_ORDER_NOTE, USDC_METHOD_NAME, orderUsdAmount, usdToUnits } from "@/lib/usdc-shared";
+import { createUsdcPayment } from "@/lib/repository/usdc";
+import { getPaymentOptions } from "@/lib/repository/payments";
 
 export const runtime = "nodejs";
 
@@ -35,20 +36,24 @@ export async function POST(request: Request) {
   const bonus = await getActiveBonus(user?.id).catch(() => null);
   const unitsPerUsd = rates.rates[region.currency] ?? 1;
 
-  // USDC is offered only to US and European visitors on USD pricing, for
-  // outright purchases. The browser hides it elsewhere; this is the real check.
+  // Online payment (card or USDC) is offered only to US and European visitors
+  // on USD pricing, for outright purchases, or to an admin in test mode. The
+  // browser hides it elsewhere; this is the real check.
   const payingUsdc = payload.paymentMethod === USDC_METHOD_NAME;
-  if (payingUsdc) {
-    const allowed =
-      isUsdcConfigured() &&
-      usdcRegionAllowed({ ipCountry: region.ipCountry, currency: region.currency }) &&
-      payload.items.every((item) => item.purchaseType === "full");
-    if (!allowed) {
+  const payingCard = payload.paymentMethod === CARD_METHOD_NAME;
+  const options = await getPaymentOptions({ user, ipCountry: region.ipCountry, currency: region.currency });
+  if (payingUsdc || payingCard) {
+    const outright = payload.items.every((item) => item.purchaseType === "full");
+    if (!outright || (payingUsdc && !options.usdc) || (payingCard && !options.card)) {
       return NextResponse.json(
-        { ok: false, error: "USDC payment is not available for this order. Please choose another payment method." },
+        { ok: false, error: "This payment method is not available for this order. Please choose another one." },
         { status: 400 }
       );
     }
+    if (payingCard && !payload.email) {
+      return NextResponse.json({ ok: false, error: "Enter your email address to pay by card (your receipt is sent there)." }, { status: 400 });
+    }
+    if (options.test) payload.notes = `${TEST_ORDER_NOTE} ${payload.notes ?? ""}`.trim();
   }
 
   try {
@@ -61,17 +66,26 @@ export async function POST(request: Request) {
       promoConfig,
       bonus
     });
+    // Online orders get a USDC payment too (when available), so a buyer whose
+    // card is declined can switch to USDC without starting over, and back.
     let usdcToken: string | null = null;
-    if (payingUsdc) {
+    if ((payingUsdc || payingCard) && options.usdc) {
       try {
-        usdcToken = await createUsdcPayment({ orderId: order.id, reference: order.reference, expectedUnits: usdToUnits(order.totalLocal) });
+        usdcToken = await createUsdcPayment({
+          orderId: order.id,
+          reference: order.reference,
+          expectedUnits: usdToUnits(orderUsdAmount(order)),
+          test: options.test
+        });
       } catch (error) {
         console.error("[mahandi] could not open USDC payment for %s", order.reference, error);
-        await updateOrderStatus(order.reference, "cancelled", "USDC payment could not be opened").catch(() => undefined);
-        return NextResponse.json(
-          { ok: false, error: "USDC payment is unavailable right now. Please choose another payment method." },
-          { status: 503 }
-        );
+        if (payingUsdc) {
+          await updateOrderStatus(order.reference, "cancelled", "USDC payment could not be opened").catch(() => undefined);
+          return NextResponse.json(
+            { ok: false, error: "USDC payment is unavailable right now. Please choose another payment method." },
+            { status: 503 }
+          );
+        }
       }
     }
     if (user && order.discountDetails?.bonusPercent) await markBonusUsed(user.id);
@@ -116,6 +130,7 @@ export async function POST(request: Request) {
         discountUsdCents: order.discountUsdCents ?? 0
       },
       usdc: usdcToken ? { token: usdcToken } : undefined,
+      online: payingUsdc || payingCard ? { method: payingCard ? "card" : "usdc", card: options.card, test: options.test } : undefined,
       whatsappUrl: whatsappUrl(whatsappText),
       whatsappText,
       callUrl: COMPANY.callUrl
