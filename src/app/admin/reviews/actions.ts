@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { approveReview, getReviewsByReference, setReviewStatus } from "@/lib/repository/engagement";
+import { REVIEWS_TAG, getReviewsByReference, publishReview, setReviewStatus } from "@/lib/repository/engagement";
 import { COMPANY } from "@/lib/constants";
 import { siteOrigin } from "@/lib/utils";
 
@@ -18,15 +18,18 @@ export async function decideReviewAction(input: z.infer<typeof decisionSchema>) 
   if (!parsed.success) return { ok: false, error: "Invalid update" };
 
   try {
+    let verified = false;
     if (parsed.data.decision === "publish") {
-      await approveReview(parsed.data.id, true);
+      ({ verified } = await publishReview(parsed.data.id));
     } else {
       await setReviewStatus(parsed.data.id, parsed.data.decision === "reject" ? "rejected" : "pending", false);
     }
+    revalidateTag(REVIEWS_TAG);
     revalidatePath("/admin/reviews");
     revalidatePath("/reviews");
+    revalidatePath("/trust");
     revalidatePath("/");
-    return { ok: true };
+    return { ok: true, verified };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Update failed" };
   }

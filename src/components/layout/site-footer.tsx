@@ -10,6 +10,7 @@ const serviceLinks = [
   { href: "/compare", label: "Compare devices" },
   { href: "/trust", label: "Warranty & authenticity" },
   { href: "/shipping", label: "Shipping & landed cost" },
+  { href: "/refunds", label: "Refund policy" },
   { href: "/faq", label: "Frequently asked" }
 ];
 

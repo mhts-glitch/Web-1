@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BadgeCheck, FileCheck2, Fingerprint, PackageCheck, ShieldCheck } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/reveal";
-import { REVIEWS } from "@/lib/data/catalog";
+import { listPublishedReviews } from "@/lib/repository/engagement";
 import { ReviewSlider } from "@/components/reviews/review-slider";
 import { COMPANY } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Trust centre — authenticity, warranty & reviews",
   description:
-    "How MAHANDI TECH SUPPLIERS verifies every device: IMEI checks, 18-point inspection, written warranty certificates, delivery proof, and verified client reviews."
+    "How MAHANDI TECH SUPPLIERS verifies every device: IMEI checks, 18-point inspection, written warranty certificates, delivery proof, and client reviews."
 };
 
 const PILLARS = [
@@ -37,7 +37,8 @@ const PILLARS = [
   }
 ];
 
-export default function TrustPage() {
+export default async function TrustPage() {
+  const reviews = await listPublishedReviews();
   return (
     <div className="pt-[68px]">
       <PageHero
@@ -81,12 +82,12 @@ export default function TrustPage() {
       </section>
 
       <section className="container-luxury pb-12">
-        <h2 className="display text-[clamp(1.6rem,3vw,2.3rem)]">Verified client reviews</h2>
+        <h2 className="display text-[clamp(1.6rem,3vw,2.3rem)]">Client reviews</h2>
         <p className="mt-2 text-[13px] text-ivory/40">
-          Reviews are published only after we match them to a completed order reference.
+          Written by customers. A review marked Verified matches an order we delivered.
         </p>
         <div className="mt-6">
-          <ReviewSlider reviews={REVIEWS} perView={3} />
+          <ReviewSlider reviews={reviews} perView={3} />
         </div>
       </section>
 

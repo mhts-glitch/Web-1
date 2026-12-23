@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <div className="container-luxury max-w-3xl py-14">
         <p className="eyebrow">Legal</p>
         <h1 className="display mt-4 text-[clamp(2rem,4.4vw,3rem)]">Privacy policy</h1>
-        <p className="mt-3 text-[12px] text-ivory/35">Last updated 2 December 2026</p>
+        <p className="mt-3 text-[12px] text-ivory/35">Last updated 22 December 2026</p>
 
         <div className="mt-8 space-y-7 text-[13.5px] leading-relaxed text-ivory/55">
           {[
@@ -23,7 +23,7 @@ export default function PrivacyPage() {
             },
             {
               title: "Country detection",
-              body: "We use Vercel's edge geolocation header and a preference cookie to display relevant currency and payment methods. You can override it at any time with the currency selector. We do not call third-party IP lookup services in the request path."
+              body: "We use the country and continent that Vercel works out from your IP address, and a preference cookie, to show the right currency and payment methods. You can change the currency at any time. Online payment depends on where you are, and at that step we also check your device's time zone. We do not call third-party IP lookup services in the request path."
             },
             {
               title: "Analytics",
@@ -31,7 +31,7 @@ export default function PrivacyPage() {
             },
             {
               title: "Payment data",
-              body: "We never collect or store card numbers, mobile-money PINs, or one-time passwords. Payment happens between you and a verified recipient through your chosen provider."
+              body: "We never collect or store card numbers, mobile-money PINs, or one-time passwords. Online payments are handled by Stripe, which receives your payment details, email and delivery address under its own privacy policy. Stripe tells us the result, the amount, the type of payment, the card's brand and country, and your delivery address, which we keep with your order."
             },
             {
               title: "Retention and deletion",

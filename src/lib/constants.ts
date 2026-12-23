@@ -21,7 +21,7 @@ export const COMPANY = {
  *
  * The promise is one sentence: every market we serve is delivered within 24
  * hours — same-day in Mombasa for orders confirmed before the cutoff — and the
- * rest of the world is the single exception, quoted individually. Both facts
+ * rest of the world is the single exception. Both facts
  * are stated once here and rendered everywhere delivery is mentioned, so copy
  * can never drift between pages, the AI concierge, or the review wall.
  */
@@ -105,7 +105,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "Within 24 hours to Kampala and across Uganda via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Cross-border delivery via DHL Express, coordinated from Mombasa and delivered within 24 hours; any destination clearance is confirmed before payment."
+    customsNote: "Delivered via DHL Express from Mombasa within 24 hours. We pay import duty and clearance, so there is nothing to pay on delivery."
   },
   {
     code: "RW",
@@ -120,7 +120,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "Within 24 hours to Kigali and across Rwanda via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Delivery within 24 hours; any applicable destination charges are confirmed before payment."
+    customsNote: "Delivery within 24 hours. We pay import duty and clearance, so there is nothing to pay on delivery."
   },
   {
     code: "ZM",
@@ -135,7 +135,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "Within 24 hours to Lusaka and across Zambia via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Delivery within 24 hours. Shipping and destination clearance are confirmed before payment."
+    customsNote: "Delivery within 24 hours. We pay import duty and clearance, so there is nothing to pay on delivery."
   },
   {
     code: "ZW",
@@ -150,7 +150,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "Within 24 hours to Harare and across Zimbabwe via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "USD is used at checkout. ZiG is shown as an indicative reference only. Delivery within 24 hours."
+    customsNote: "USD is used at checkout. ZiG is shown as an indicative reference only. Delivery within 24 hours, with import duty and clearance paid by us."
   },
   {
     code: "MW",
@@ -164,7 +164,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "Within 24 hours to Lilongwe and across Malawi via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Delivery within 24 hours. Shipping and destination clearance are confirmed before payment."
+    customsNote: "Delivery within 24 hours. We pay import duty and clearance, so there is nothing to pay on delivery."
   },
   {
     code: "TZ",
@@ -179,7 +179,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "Within 24 hours to Dar es Salaam and across Tanzania via DHL Express",
     shippingUsdCents: 0,
-    customsNote: "Delivery within 24 hours; any applicable destination charges are confirmed before payment."
+    customsNote: "Delivery within 24 hours. We pay import duty and clearance, so there is nothing to pay on delivery."
   },
   {
     code: "US",
@@ -194,7 +194,7 @@ export const COUNTRIES: Country[] = [
     ],
     deliveryEta: "2–5 business days worldwide via DHL Express / FedEx",
     shippingUsdCents: 0,
-    customsNote: "Rest-of-world delivery, insurance, and clearance are quoted before payment. Our seven regional markets are delivered within 24 hours."
+    customsNote: "Worldwide delivery with import duty and clearance paid by us. The price you see is the price you pay."
   }
 ];
 

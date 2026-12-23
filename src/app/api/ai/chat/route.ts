@@ -83,6 +83,7 @@ export async function POST(request: Request) {
         rates: rates.rates,
         unitsPerUsd,
         city: jar.get("mts-city")?.value || undefined,
+        abroad: serverRegion.abroad,
         promoConfig
       }),
       messages: await convertToModelMessages(uiMessages),

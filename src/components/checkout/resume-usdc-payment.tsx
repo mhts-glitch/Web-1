@@ -7,11 +7,11 @@ import { COMPANY } from "@/lib/constants";
 import { readSavedPayment, type SavedPayment } from "@/lib/pay-client";
 import { CardPay, OnlinePay } from "@/components/checkout/online-pay";
 
-type CardState = { name: "checking" } | { name: "paid"; test: boolean } | { name: "failed"; reason: string } | { name: "pending" } | null;
+type CardState = { name: "checking" } | { name: "paid"; test: boolean } | { name: "failed"; reason: string } | { name: "pending" } | { name: "processing" } | { name: "refunded" } | null;
 
 /**
  * Lets a buyer finish paying after a reload, a declined card or a bank
- * transfer. Paystack also sends buyers back here (?card=return).
+ * transfer. Stripe also sends buyers back here (?card=return).
  * The USDC secret lives only in the browser that placed the order; a card
  * payment can be finished from any device.
  */
@@ -28,7 +28,7 @@ export function ResumeUsdcPayment({ reference, cardReturn }: { reference: string
     let cancelled = false;
     void (async () => {
       for (let attempt = 0; attempt < 8; attempt += 1) {
-        const response = await fetch("/api/payments/card", {
+        const response = await fetch("/api/payments/stripe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "verify", reference })
@@ -37,7 +37,11 @@ export function ResumeUsdcPayment({ reference, cardReturn }: { reference: string
         if (cancelled) return;
         if (data?.state === "paid") return setCard({ name: "paid", test: Boolean(data.test) });
         if (data?.state === "failed") return setCard({ name: "failed", reason: data.error ?? "The payment did not go through." });
+        if (data?.state === "processing") return setCard({ name: "processing" });
+        if (data?.state === "refunded") return setCard({ name: "refunded" });
         if (data?.state === "none") return setCard(null);
+        // Back from the payment page without paying: nothing is on its way, so do not make them wait.
+        if (data?.state === "open" && cardReturn === "cancelled") return setCard(null);
         await new Promise((resolve) => setTimeout(resolve, 3000));
       }
       if (!cancelled) setCard({ name: "pending" });
@@ -50,7 +54,7 @@ export function ResumeUsdcPayment({ reference, cardReturn }: { reference: string
   if (saved === undefined || card?.name === "checking") {
     return (
       <div className="flex h-40 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.02] text-[13px] text-ivory/55">
-        <Loader2 className="size-4 animate-spin text-champagne" /> {card?.name === "checking" ? "Checking your card payment…" : ""}
+        <Loader2 className="size-4 animate-spin text-champagne" /> {card?.name === "checking" ? "Checking your payment…" : ""}
       </div>
     );
   }
@@ -71,13 +75,30 @@ export function ResumeUsdcPayment({ reference, cardReturn }: { reference: string
     );
   }
 
+  if (card?.name === "processing" || card?.name === "refunded") {
+    const processing = card.name === "processing";
+    return (
+      <div className="surface p-6">
+        <p className="text-[15px] text-ivory">{processing ? "Your bank is processing the payment" : "This order was refunded"}</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-ivory/55">
+          {processing
+            ? "Some methods, such as bank debits, take a few days to confirm. Your receipt arrives by email when it clears, and we then prepare your order. Do not pay again."
+            : "The money goes back the way you paid. Banks usually show it within 5 to 10 business days."}
+        </p>
+        <Link href={`/track?ref=${reference}`} className="mt-4 inline-block text-[13px] text-champagne hover:text-champagne-light">
+          Track this order
+        </Link>
+      </div>
+    );
+  }
+
   const failure =
     card?.name === "failed"
-      ? `Your card payment did not go through: ${card.reason.replace(/[.\s]*$/, "")}.`
+      ? `Your payment did not go through: ${card.reason.replace(/[.\s]*$/, "")}.`
       : card?.name === "pending"
-        ? "Your bank is still processing the payment. Refresh this page in a minute. You will not be charged twice."
+        ? "We cannot see your payment yet. Refresh this page in a minute. You will not be charged twice."
         : cardReturn === "cancelled"
-          ? "The card payment was cancelled. Nothing was charged."
+          ? "The payment was cancelled. Nothing was charged."
           : null;
 
   const notice = failure ? (
@@ -97,7 +118,7 @@ export function ResumeUsdcPayment({ reference, cardReturn }: { reference: string
     </p>
   );
 
-  // Card works from any device; USDC only where the order was placed.
+  // Stripe works from any device; USDC only where the order was placed.
   const cardPossible = saved.card !== false;
   if (!saved.token) {
     return (

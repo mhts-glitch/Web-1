@@ -9,13 +9,13 @@ export default function TermsPage() {
       <div className="container-luxury max-w-3xl py-14">
         <p className="eyebrow">Legal</p>
         <h1 className="display mt-4 text-[clamp(2rem,4.4vw,3rem)]">Terms of service</h1>
-        <p className="mt-3 text-[12px] text-ivory/35">Last updated 2 December 2026</p>
+        <p className="mt-3 text-[12px] text-ivory/35">Last updated 22 December 2026</p>
 
         <div className="mt-8 space-y-7 text-[13.5px] leading-relaxed text-ivory/55">
           {[
             {
               title: "Reservations are not charges",
-              body: "Submitting an order creates an order intent with an MTS reference. No payment is taken on this website. Your reservation becomes a confirmed sale only when our team confirms availability, final local price, payment recipient, and delivery timeline in writing."
+              body: "Submitting an order creates an order intent with an MTS reference and does not charge you. If you pay online, the sale is confirmed when Stripe confirms your payment. If you pay another way, it is confirmed when our team confirms availability, final local price, payment recipient, and delivery timeline in writing."
             },
             {
               title: "Pricing",
@@ -23,7 +23,15 @@ export default function TermsPage() {
             },
             {
               title: "Payment",
-              body: "Payment is made only to recipients confirmed by our team through the official contact channels published on this site. We accept no liability for transfers made to unverified accounts."
+              body: "Buyers outside Africa can pay online through Stripe by card, digital wallet, or a local method available in their country. Prices are set in US dollars; if Stripe shows your own currency, the amount includes its conversion fee. Every other payment is made only to recipients confirmed by our team through the official contact channels published on this site. We accept no liability for transfers made to unverified accounts."
+            },
+            {
+              title: "Import duty",
+              body: "We pay import duty and customs clearance on every order. If a courier or customs office asks you for a duty payment, do not pay it; contact us first."
+            },
+            {
+              title: "Refunds",
+              body: "You can ask for a refund within 3 days after you receive your order. The refund policy on this site explains how, and forms part of these terms. It does not limit any stronger rights the law in your country gives you."
             },
             {
               title: "Devices and warranty",

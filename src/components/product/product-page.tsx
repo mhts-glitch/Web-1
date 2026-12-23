@@ -120,22 +120,23 @@ export function ProductPageClient({
               <Accordion type="single" collapsible defaultValue="warranty">
                 <AccordionItem value="warranty" trigger="Warranty, verification & returns">
                   18-point inspection, IMEI verification, and a written warranty certificate. Brand-new devices carry a 12-month
-                  MAHANDI warranty; certified pre-owned carry 6 months. Report any issue within 48 hours of delivery and our team
-                  will guide the resolution — including replacement where applicable.
+                  MAHANDI warranty; certified pre-owned carry 6 months. You can ask for a refund within 3 days of
+                  delivery.
                 </AccordionItem>
                 <AccordionItem value="delivery" trigger="Delivery across East & Southern Africa">
                   Same-day delivery across Mombasa for confirmed orders before {LOGISTICS.dispatchCutoff}, and{" "}
                   {LOGISTICS.regionalWindowLabel} to every city in Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi.
-                  Regional orders travel by {LOGISTICS.courierLabel}. Rest-of-world orders are quoted individually and typically
+                  Regional orders travel by {LOGISTICS.courierLabel}. Rest-of-world orders typically
                   arrive in {LOGISTICS.restOfWorldEta}. Every shipment carries a courier tracking number,{` `}matched to your MTS
-                  reference. Delivery is free on every order while the current offer runs, and each device ships with a tempered
+                  reference. Delivery is free on every order while the current offer runs, we pay import duty, and each device ships with a tempered
                   glass screen protector and a protective back cover at no charge.
                 </AccordionItem>
                 <AccordionItem value="payment" trigger="How payment works">
                   <p>
-                    We operate assisted checkout only. Submit your order to generate an MTS-... reference, then confirm on WhatsApp
-                    or by phone. You will receive verified payment instructions from our team — M-Pesa, mobile money, bank transfer,
-                    Mukuru or Western Union depending on your country.
+                    Reserve your order to get an MTS-... reference. Outside Africa you can pay online straight away by card, Apple Pay,
+                    Google Pay or a local method. In our African markets you confirm on WhatsApp or by phone, and you
+                    receive verified payment instructions from our team — M-Pesa, mobile money, bank transfer, Mukuru or Western Union
+                    depending on your country.
                   </p>
                   <p className="mt-2 text-amber-200/70">
                     Never send money to an unverified account. Always confirm the recipient name with a call to {COMPANY.phoneDisplay}.

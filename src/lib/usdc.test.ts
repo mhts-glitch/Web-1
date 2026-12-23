@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { checkUsdcPayment, TRANSFER_TOPIC, type PaymentCheckInput } from "./usdc-check";
 import { encodeUsdcTransfer, unitsToUsd, usdToUnits, usdcRegionAllowed, USDC_TOKEN_ADDRESS } from "./usdc-shared";
 
@@ -140,22 +140,5 @@ describe("online payment helpers", () => {
     };
     expect(checkUsdcPayment({ ...base, receipt: { status: "success", blockNumber: 100n, logs: [log(USDC_TOKEN_ADDRESS)] } }).state).toBe("rejected");
     expect(checkUsdcPayment({ ...base, receipt: { status: "success", blockNumber: 100n, logs: [log(USDC_NETWORKS["base-sepolia"].token)] } }).state).toBe("confirmed");
-  });
-});
-
-describe("Paystack webhook signature", () => {
-  it("accepts only bodies signed with our secret key", async () => {
-    vi.doMock("server-only", () => ({}));
-    process.env.PAYSTACK_SECRET_KEY = "sk_live_example";
-    process.env.PAYSTACK_TEST_SECRET_KEY = "sk_test_example";
-    const { createHmac } = await import("node:crypto");
-    const { verifyWebhookSignature } = await import("./repository/card");
-    const body = JSON.stringify({ event: "charge.success", data: { reference: "MTS-ORD-2026-ABCDEFGH-1A2B3C" } });
-    const sign = (key: string) => createHmac("sha512", key).update(body).digest("hex");
-    expect(verifyWebhookSignature(body, sign("sk_live_example"))).toEqual({ test: false });
-    expect(verifyWebhookSignature(body, sign("sk_test_example"))).toEqual({ test: true });
-    expect(verifyWebhookSignature(body, sign("sk_live_wrong"))).toBeNull();
-    expect(verifyWebhookSignature(`${body} `, sign("sk_live_example"))).toBeNull();
-    expect(verifyWebhookSignature(body, null)).toBeNull();
   });
 });

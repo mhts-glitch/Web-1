@@ -12,6 +12,8 @@ export async function GET() {
       currency: region.currency,
       city: region.city,
       source: region.source,
+      detectedCountry: region.ipCountry,
+      onlinePayment: region.abroad,
       countries: COUNTRIES.map((country) => ({ code: country.code, name: country.name, currency: country.currency }))
     },
     { headers: { "Cache-Control": "private, no-store" } }

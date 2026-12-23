@@ -12,7 +12,7 @@ export function ShippingEstimator() {
   const { currency, rates, setCountry } = useRegion();
   const [countryCode, setCountryCode] = useState("KE");
   const [deviceValueUsd, setDeviceValueUsd] = useState(getStartingPrice(CATALOG[0]!) / 100);
-  const [insured, setInsured] = useState(true);
+  const [insured, setInsured] = useState(false);
 
   const country = COUNTRIES.find((entry) => entry.code === countryCode) ?? COUNTRIES[0]!;
   const rate = rates[country.currency] ?? 1;
@@ -20,17 +20,14 @@ export function ShippingEstimator() {
   const estimate = useMemo(() => {
     const shipping = country.shippingUsdCents / 100;
     const insurance = insured ? Math.max(8, deviceValueUsd * 0.015) : 0;
-    const clearance = country.code === "KE" ? 0 : Math.max(0, deviceValueUsd * 0.04);
-    const total = deviceValueUsd + shipping + insurance + clearance;
+    const total = deviceValueUsd + shipping + insurance;
     return {
       shipping,
       insurance,
-      clearance,
       total,
       local: {
         shipping: shipping * rate,
         insurance: insurance * rate,
-        clearance: clearance * rate,
         total: total * rate,
         device: deviceValueUsd * rate
       }
@@ -79,7 +76,7 @@ export function ShippingEstimator() {
         </div>
 
         <label className="mt-4 flex items-center justify-between rounded-xl border border-white/8 bg-white/[0.02] px-4 py-3 text-[12.5px] text-ivory/65">
-          Include transit insurance
+          Add optional transit insurance
           <input type="checkbox" checked={insured} onChange={(event) => setInsured(event.target.checked)} className="size-4 accent-champagne" />
         </label>
 
@@ -88,7 +85,7 @@ export function ShippingEstimator() {
             ["Device", formatMoney(estimate.local.device, country.currency)],
             ["Delivery", estimate.local.shipping === 0 ? "Included" : formatMoney(estimate.local.shipping, country.currency)],
             ["Insurance", insured ? formatMoney(estimate.local.insurance, country.currency) : "—"],
-            ["Estimated clearance", country.code === "KE" ? "Not applicable" : formatMoney(estimate.local.clearance, country.currency)]
+            ["Import duty and clearance", country.code === "KE" ? "Not applicable" : "Paid by us"]
           ].map(([label, value]) => (
             <div key={label} className="flex justify-between">
               <span className="text-ivory/40">{label}</span>
@@ -96,15 +93,14 @@ export function ShippingEstimator() {
             </div>
           ))}
           <div className="flex items-baseline justify-between border-t border-white/8 pt-3">
-            <span className="text-ivory/60">Indicative landed total</span>
+            <span className="text-ivory/60">Total to your door</span>
             <span className="text-[16px] text-champagne-light">{formatMoney(estimate.local.total, country.currency)}</span>
           </div>
         </div>
 
         <p className="mt-3 flex items-start gap-2 text-[10.5px] leading-relaxed text-ivory/30">
           <Info className="mt-0.5 size-3.5 shrink-0" />
-          Clearance is an estimate only. Exact duties depend on destination customs assessment and are confirmed in writing by
-          our team before you pay. {country.customsNote}
+          {country.customsNote} Transit insurance is optional and arranged with our team; it is not added at checkout.
         </p>
       </div>
 
@@ -125,8 +121,9 @@ export function ShippingEstimator() {
           {LOGISTICS.giftsLabel} included free with every device.
         </p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-ivory/45">
-          Paying via {country.paymentMethods.map((method) => method.name).join(" or ")}. Our team confirms the recipient name and
-          amount before any transfer.
+          {country.code === "US"
+            ? "Pay online by card, Apple Pay, Google Pay or a local method, or arrange payment with our team."
+            : `Paying via ${country.paymentMethods.map((method) => method.name).join(" or ")}. Our team confirms the recipient name and amount before any transfer.`}
         </p>
         <div className="mt-5 space-y-2 border-t border-white/8 pt-4 text-[11.5px] text-ivory/40">
           <p>· {DELIVERY_PROMISE}</p>

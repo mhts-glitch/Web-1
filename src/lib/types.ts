@@ -262,6 +262,8 @@ export type Review = {
   title: string;
   body: string;
   productName?: string;
+  city?: string;
+  /** Matched to a delivered order. */
   verified: boolean;
   createdAt: string;
 };

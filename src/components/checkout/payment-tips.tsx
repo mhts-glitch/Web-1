@@ -9,8 +9,8 @@ export function PaymentTips({ amount, card = false }: { amount?: string; card?: 
         <li>Use your own card, in your own name, issued in the country you are paying from.</li>
         {card ? (
           <li>
-            {amount ? <>You pay exactly {amount}. </> : null}There is no extra fee from us. The charge shows as MAHANDI TECH SUPPLIERS
-            (via Paystack). A bank outside Kenya may add its own small foreign-transaction fee.
+            {amount ? <>Your total is {amount}. </> : null}There is no extra fee from us. If Stripe shows the price in your own
+            currency, its conversion fee is already in that amount.
           </li>
         ) : (
           <li>

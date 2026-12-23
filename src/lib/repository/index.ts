@@ -15,7 +15,7 @@ export {
   updateTradeIn
 } from "./tradeins";
 export {
-  approveReview,
+  publishReview,
   createReview,
   getReviewsByReference,
   listPublishedReviews,

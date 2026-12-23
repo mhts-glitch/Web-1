@@ -15,7 +15,7 @@ import { readOrderResponse, type OrderConfirmation } from "@/lib/orders-response
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { COMPANY, COUNTRIES, LOGISTICS, courierFor } from "@/lib/constants";
+import { COMPANY, COUNTRIES, FALLBACK_COUNTRY, LOGISTICS, courierFor } from "@/lib/constants";
 import { Confetti } from "@/components/order/confetti";
 import { OrderProgress } from "@/components/order/order-progress";
 import { ContactChannels } from "@/components/checkout/contact-channels";
@@ -36,11 +36,14 @@ type Stage = "bag" | "details" | "reserved";
 
 export function CheckoutFlow({
   user,
-  payOptions = { usdc: false, card: false, test: false }
+  payOptions = { usdc: false, card: false, test: false },
+  detectedCountry = null
 }: {
   user: { fullName: string; email: string; phone: string | null } | null;
-  /** Online payment the server allows here: US/Europe visitors, or an admin in test mode. */
+  /** Online payment the server allows here: visitors outside Africa, or an admin in test mode. */
   payOptions?: { usdc: boolean; card: boolean; test: boolean };
+  /** Where the visitor is, by IP, when that is outside Africa. */
+  detectedCountry?: string | null;
 }) {
   const cart = useCartStore();
   const { country, city, currency, rates, markupBps, price, convert, setCountry, setCity } = useRegion();
@@ -59,7 +62,7 @@ export function CheckoutFlow({
   });
 
   useEffect(() => {
-    setForm((prev) => ({ ...prev, city: prev.city || country.cities[0] || "", paymentMethod: country.paymentMethods[0]?.id ?? "" }));
+    setForm((prev) => ({ ...prev, city: prev.city || country.cities[0] || "" }));
   }, [country]);
 
   const lines = useMemo(
@@ -83,9 +86,9 @@ export function CheckoutFlow({
       quantity: line.quantity
     }))
   );
-  // Online payment: US/Europe visitors on USD pricing (or an admin testing), outright purchases only.
+  // Online payment: visitors outside Africa buying for delivery abroad (or an admin testing), outright purchases only.
   const onlineEligible =
-    (payOptions.test || currency === "USD") && cart.items.length > 0 && cart.items.every((item) => item.purchaseType === "full");
+    (payOptions.test || country.code === FALLBACK_COUNTRY) && cart.items.length > 0 && cart.items.every((item) => item.purchaseType === "full");
   const offerCard = payOptions.card && onlineEligible;
   const offerUsdc = payOptions.usdc && onlineEligible;
   const paymentMethods = [
@@ -96,6 +99,11 @@ export function CheckoutFlow({
   const payingUsdc = form.paymentMethod === USDC_METHOD_ID;
   const payingCard = form.paymentMethod === CARD_METHOD_ID;
   const payingOnline = payingUsdc || payingCard;
+  const defaultMethod = offerCard ? CARD_METHOD_ID : country.paymentMethods[0]?.id ?? "";
+  // Start visitors abroad on online payment, and follow the region when it changes.
+  useEffect(() => {
+    setForm((prev) => ({ ...prev, paymentMethod: defaultMethod }));
+  }, [defaultMethod, country]);
   // Drop an online choice if it stops applying (region or bag changed).
   useEffect(() => {
     if ((payingUsdc && !offerUsdc) || (payingCard && !offerCard)) {
@@ -114,7 +122,7 @@ export function CheckoutFlow({
       return;
     }
     if (payingCard && !/^\S+@\S+\.\S+$/.test(form.email)) {
-      toast.error("Please enter your email address to pay by card. Your receipt is sent there.");
+      toast.error("Please enter your email address to pay online. Your receipt is sent there.");
       return;
     }
     setBusy(true);
@@ -418,6 +426,16 @@ export function CheckoutFlow({
               </div>
             </div>
 
+            {detectedCountry && country.code !== FALLBACK_COUNTRY ? (
+              <button
+                type="button"
+                onClick={() => setCountry(FALLBACK_COUNTRY)}
+                className="w-full rounded-2xl border border-champagne/25 bg-champagne/[0.06] p-4 text-left text-[12.5px] leading-relaxed text-champagne-light"
+              >
+                You are in {detectedCountry}. Tap here for delivery outside Africa, priced in US dollars.
+              </button>
+            ) : null}
+
             <Button
               size="lg"
               variant="primary"
@@ -464,7 +482,7 @@ export function CheckoutFlow({
                 />
               </div>
               <div>
-                <Label htmlFor="email">Email {payingCard ? "(for your card receipt)" : "(optional)"}</Label>
+                <Label htmlFor="email">Email {payingCard ? "(for your receipt)" : "(optional)"}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -549,8 +567,12 @@ export function CheckoutFlow({
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-[11.5px] leading-relaxed text-ivory/45">
               {country.customsNote}{" "}
               {payingOnline
-                ? `You pay ${payingCard ? "by card" : "in USDC"} on the next screen, right after your order is reserved. If your bank declines, you can switch to another way to pay there without starting over.`
-                : "No card is charged on this site. You will receive verified payment instructions from our team after submission."}
+                ? `You pay ${payingCard ? "on Stripe's secure page" : "in USDC"} right after your order is reserved.${offerCard && offerUsdc ? " If your bank declines, you can switch to the other way to pay without starting over." : ""}`
+                : "Nothing is charged now. You will receive verified payment instructions from our team after submission."}{" "}
+              <Link href="/refunds" className="text-champagne/85 hover:text-champagne">
+                Refunds within 3 days of delivery
+              </Link>
+              .
             </div>
 
             <div className="flex gap-3">

@@ -9,8 +9,9 @@ import { Reveal, MaskedMedia, SplitHeading } from "@/components/motion/reveal";
 import { ScrollSequence } from "@/components/motion/scroll-sequence";
 import { Button } from "@/components/ui/button";
 import { SectionHeading, StatBlock } from "@/components/ui/section";
-import { CATALOG, getFeaturedProducts, REVIEWS } from "@/lib/data/catalog";
-import { averageRating } from "@/lib/data/reviews";
+import { CATALOG, getFeaturedProducts } from "@/lib/data/catalog";
+import { averageRating, reviewCount } from "@/lib/data/reviews";
+import { listPublishedReviews } from "@/lib/repository/engagement";
 import { ReviewMarquee, AnimatedStars, CountUp } from "@/components/reviews/review-marquee";
 import { COMPANY, COUNTRIES } from "@/lib/constants";
 import { BrandConstellation } from "@/components/backgrounds/brand-constellation";
@@ -46,7 +47,9 @@ const TRUST = [
   { icon: Sparkles, title: "Personal specialist", copy: "One WhatsApp thread from selection to delivery — no call centres." }
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const reviews = await listPublishedReviews();
+  const rating = averageRating(reviews);
   const featured = getFeaturedProducts(8);
   const hero1 = featured[0];
   const regionalMarkets = COUNTRIES.filter((country) => country.code !== "US").length;
@@ -227,30 +230,36 @@ export default function HomePage() {
             label="Markets"
             hint={`${regionalMarkets} regional markets plus worldwide USD delivery.`}
           />
-          <StatBlock value={`${averageRating().toFixed(1)}/5`} label="Client rating" hint={`${REVIEWS.length} verified reviews across eight markets.`} />
+          {rating !== null ? (
+            <StatBlock value={`${rating.toFixed(1)}/5`} label="Client rating" hint={`From ${reviewCount(reviews.length)} by customers.`} />
+          ) : (
+            <StatBlock value="12 mo" label="Warranty" hint="On brand-new devices; 6 months on certified pre-owned." />
+          )}
           <StatBlock value="24h" label="Delivery" hint="Within 24 hours to all seven regional markets." />
           <StatBlock value="18-pt" label="Inspection" hint="Battery, display, housing, cameras, biometrics." />
         </div>
 
-        <div className="mt-16">
-          <SectionHeading eyebrow="Client stories" title="Trust, in their words." />
-          <div className="mt-6 flex flex-wrap items-center gap-3 text-[13px] text-ivory/60">
-            <span className="text-[28px] font-medium text-ivory">
-              <CountUp value={averageRating()} decimals={1} />
-            </span>
-            <AnimatedStars rating={averageRating()} size="size-4" />
-            <span>from {REVIEWS.length} verified clients</span>
+        {rating !== null ? (
+          <div className="mt-16">
+            <SectionHeading eyebrow="Client stories" title="Trust, in their words." />
+            <div className="mt-6 flex flex-wrap items-center gap-3 text-[13px] text-ivory/60">
+              <span className="text-[28px] font-medium text-ivory">
+                <CountUp value={rating} decimals={1} />
+              </span>
+              <AnimatedStars rating={rating} size="size-4" />
+              <span>from {reviewCount(reviews.length)}</span>
+            </div>
+            <div className="mt-8">
+              <ReviewMarquee reviews={reviews} />
+            </div>
+            <Link
+              href="/reviews"
+              className="mt-8 inline-flex items-center gap-2 text-[13px] text-champagne-light transition-colors hover:text-champagne"
+            >
+              Read every review <ArrowRight className="size-3.5" />
+            </Link>
           </div>
-          <div className="mt-8">
-            <ReviewMarquee reviews={REVIEWS} />
-          </div>
-          <Link
-            href="/reviews"
-            className="mt-8 inline-flex items-center gap-2 text-[13px] text-champagne-light transition-colors hover:text-champagne"
-          >
-            Read all {REVIEWS.length} verified reviews <ArrowRight className="size-3.5" />
-          </Link>
-        </div>
+        ) : null}
       </section>
 
       {/* CTA */}

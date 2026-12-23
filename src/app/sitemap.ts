@@ -18,7 +18,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/faq",
     "/track",
     "/privacy",
-    "/terms"
+    "/terms",
+    "/refunds"
   ].map((path) => ({
     url: absoluteUrl(path),
     lastModified: now,

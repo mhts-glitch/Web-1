@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BadgeCheck, ChevronLeft, ChevronRight, Pause, Play, Star } from "lucide-react";
-import type { SeedReview } from "@/lib/data/reviews";
+import type { Review } from "@/lib/types";
 import {
-  REVIEW_COUNTRIES,
-  REVIEW_FLAGS,
+  countryBreakdown,
   monthKey,
   monthLabel,
   relativeDate,
+  reviewCount,
+  reviewFlag,
   timelineMonths,
   timelineOrder,
   timelineSpanMonths
@@ -17,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 
 type Props = {
-  reviews: SeedReview[];
+  reviews: Review[];
   /** How many cards are visible at once on desktop. */
   perView?: number;
   autoPlayMs?: number;
@@ -110,13 +111,21 @@ export function ReviewSlider({ reviews, perView = 3, autoPlayMs = 6000, showFilt
 
   const slice = pool.slice(index * visible, index * visible + visible);
 
+  if (reviews.length === 0) {
+    return (
+      <div className={cn("surface p-8 text-center", className)}>
+        <p className="text-[14px] text-ivory">No reviews yet</p>
+        <p className="mt-1.5 text-[12.5px] text-ivory/45">Bought from us? Your review can be the first.</p>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("relative", className)}>
       {showFilters ? (
         <div className="mb-6 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            {["All", ...REVIEW_COUNTRIES].map((entry) => {
-              const count = entry === "All" ? reviews.length : reviews.filter((review) => review.country === entry).length;
+            {[{ country: "All", count: reviews.length }, ...countryBreakdown(reviews)].map(({ country: entry, count }) => {
               return (
                 <button
                   key={entry}
@@ -133,7 +142,7 @@ export function ReviewSlider({ reviews, perView = 3, autoPlayMs = 6000, showFilt
                       : "border-white/10 text-ivory/45 hover:border-white/25 hover:text-ivory/70"
                   )}
                 >
-                  {entry !== "All" ? <span className="mr-1.5">{REVIEW_FLAGS[entry]}</span> : null}
+                  {entry !== "All" ? <span className="mr-1.5">{reviewFlag(entry)}</span> : null}
                   {entry}
                   <span className="ml-1.5 text-ivory/25">{count}</span>
                 </button>
@@ -144,7 +153,7 @@ export function ReviewSlider({ reviews, perView = 3, autoPlayMs = 6000, showFilt
           <div className="rounded-2xl border border-white/8 bg-white/[0.02] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-[10.5px] uppercase tracking-[0.2em] text-ivory/35">
-                Review timeline · {spanMonths} months
+                Review timeline · {spanMonths} month{spanMonths === 1 ? "" : "s"}
               </p>
               <div className="flex items-center gap-1 text-[11px]">
                 {(["timeline", "newest"] as const).map((option) => (
@@ -178,8 +187,8 @@ export function ReviewSlider({ reviews, perView = 3, autoPlayMs = 6000, showFilt
                     type="button"
                     onClick={() => setMonth(active ? "All" : entry.key)}
                     aria-pressed={active}
-                    aria-label={`${entry.label}, ${entry.count} reviews`}
-                    title={`${entry.label} · ${entry.count} reviews`}
+                    aria-label={`${entry.label}, ${reviewCount(entry.count)}`}
+                    title={`${entry.label} · ${reviewCount(entry.count)}`}
                     className="group flex flex-col items-center gap-1"
                   >
                     <span className="flex h-14 w-full items-end justify-center">
@@ -216,7 +225,7 @@ export function ReviewSlider({ reviews, perView = 3, autoPlayMs = 6000, showFilt
         ref={regionRef}
         role="region"
         aria-roledescription="carousel"
-        aria-label="Verified client reviews"
+        aria-label="Client reviews"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}
@@ -241,15 +250,17 @@ export function ReviewSlider({ reviews, perView = 3, autoPlayMs = 6000, showFilt
                       <Star key={starIndex} className="size-3.5 fill-champagne text-champagne" />
                     ))}
                   </div>
-                  <span className="flex items-center gap-1 text-[10px] text-emerald-300/80">
-                    <BadgeCheck className="size-3" /> Verified
-                  </span>
+                  {review.verified ? (
+                    <span className="flex items-center gap-1 text-[10px] text-emerald-300/80">
+                      <BadgeCheck className="size-3" /> Verified
+                    </span>
+                  ) : null}
                 </div>
                 <h3 className="mt-4 text-[15px] font-medium text-ivory">{review.title}</h3>
                 <p className="mt-2 flex-1 text-[13px] leading-relaxed text-ivory/50">{review.body}</p>
                 <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/8 pt-4 text-[11px] text-ivory/40">
                   <span className="truncate">
-                    {review.customerName} · {REVIEW_FLAGS[review.country] ?? ""} {review.city ?? review.country}
+                    {review.customerName} · {reviewFlag(review.country)} {review.city ?? review.country}
                   </span>
                   <span className="shrink-0 text-ivory/25">{review.productName}</span>
                 </div>
