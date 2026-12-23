@@ -16,9 +16,9 @@ const { checkTables, REQUIRED_TABLES } = await import("./health");
 
 describe("checkTables", () => {
   it("reports a table with rows", async () => {
-    respond.mockResolvedValue({ count: 210, error: null });
+    respond.mockResolvedValue({ count: 12, error: null });
     const [first] = await checkTables();
-    expect(first).toEqual({ table: REQUIRED_TABLES[0], ok: true, rows: 210, code: null, message: null });
+    expect(first).toEqual({ table: REQUIRED_TABLES[0], ok: true, rows: 12, code: null, message: null });
   });
 
   it("does not mistake a table the API cannot see for an empty one", async () => {

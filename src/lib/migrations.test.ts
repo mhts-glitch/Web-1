@@ -81,6 +81,27 @@ describe("migrations", () => {
     expect(await counts(db)).toEqual(afterFirst);
   }, 60_000);
 
+  it("0014 deletes reviews that did not come from the form and keeps customers' ones", async () => {
+    const db = await createDatabase();
+    await applyMigrations(db);
+    await db.exec(`
+      delete from public.app_migrations;
+      insert into public.app_migrations (name) values ('0005_old.sql'), ('0007_old.sql'), ('0013_stripe_payments.sql'), ('0014_old.sql');
+      insert into reviews (customer_name, country, rating, title, body, status, email, order_reference) values
+        ('No contact, hidden', 'Kenya', 5, 't', 'b', 'rejected', null, null),
+        ('No contact, public', 'Kenya', 5, 't', 'b', 'published', null, null),
+        ('Waiting', 'Kenya', 5, 't', 'b', 'pending', null, null),
+        ('Has email', 'Kenya', 2, 't', 'b', 'published', 'a@example.com', null),
+        ('Has reference', 'Kenya', 4, 't', 'b', 'rejected', null, 'MTS-1');
+    `);
+    const results = await applyMigrations(db, MIGRATIONS_DIR, ["0014"]);
+    expect(results.map((entry) => entry.status)).toEqual(["applied"]);
+    const left = await db.query<{ customer_name: string }>("select customer_name from reviews order by customer_name");
+    expect(left.rows.map((row) => row.customer_name)).toEqual(["Has email", "Has reference", "Waiting"]);
+    const ledger = await db.query<{ name: string }>("select name from app_migrations");
+    expect(ledger.rows.map((row) => row.name)).toEqual(["0013_stripe_payments.sql"]);
+  }, 30_000);
+
   it("can be applied as a subset by file prefix", async () => {
     const db = await createDatabase();
     const results = await applyMigrations(db, MIGRATIONS_DIR, ["0001", "0002"]);

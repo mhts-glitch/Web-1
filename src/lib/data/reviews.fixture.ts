@@ -1,7 +1,7 @@
 import type { Review } from "../types";
 
-/** Made-up reviews for the automated tests only. Never import this from the site. */
-export const SAMPLE_REVIEWS: Review[] = Array.from({ length: 28 }, (_, index) => ({
+/** Placeholder rows for the automated tests only. Never import this from the site. */
+export const TEST_REVIEWS: Review[] = Array.from({ length: 28 }, (_, index) => ({
   id: `sample-${index}`,
   customerName: `Reviewer ${index}`,
   country: ["Kenya", "Uganda", "Kenya", "Germany"][index % 4]!,
