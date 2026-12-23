@@ -19,20 +19,25 @@ import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics-client";
 import { LOGISTICS } from "@/lib/constants";
 import { buildProductEnquiryMessage, whatsappUrl } from "@/lib/whatsapp";
+import { BuyNow, NO_BUY_NOW, useBuyNowOpen, type BuyNowAccess } from "./buy-now";
 import { ContactChannels } from "@/components/checkout/contact-channels";
 
 export function ProductPurchasePanel({
   product,
   color: colorProp,
-  onColorChange
+  onColorChange,
+  buyNow = NO_BUY_NOW
 }: {
   product: CatalogProduct;
   /** Selected finish name, owned by the product page so the gallery can mirror it. */
   color?: string;
   onColorChange?: (color: string) => void;
+  /** Whether this visitor can pay on Stripe from here. */
+  buyNow?: BuyNowAccess;
 }) {
   const { currency, price, convert, country, city } = useRegion();
-  const { priceFor, tiers } = usePromotions();
+  const { priceFor, tiers, cart: priceCart, setBonus } = usePromotions();
+  const { open: canBuyNow } = useBuyNowOpen(buyNow);
   const add = useCartStore((state) => state.add);
   const router = useRouter();
 
@@ -74,6 +79,10 @@ export function ProductPurchasePanel({
     months,
     annualAdminRateBps: 800
   });
+
+  // Same rules as the bag: sale price, then the bulk tier and any personal bonus.
+  const buyNowPrice = priceCart([{ slug: product.slug, brand: product.brand, listUnitUsdCents: listCents, quantity }]);
+  const buyNowCents = buyNowPrice.discountedSubtotalUsdCents + country.shippingUsdCents;
 
   function addToBag(redirect = false) {
     if (!variant) return;
@@ -424,6 +433,17 @@ export function ProductPurchasePanel({
           Add to bag
         </Button>
       </div>
+      <BuyNow
+        access={buyNow}
+        productName={product.name}
+        item={variant ? { productId: product.id, variantId: variant.id, quantity } : null}
+        inStock={(variant?.stock ?? 0) > 0}
+        purchaseType={purchaseType}
+        total={{ label: price(buyNowCents), local: convert(buyNowCents), usdCents: buyNowCents }}
+        onOrdered={() => {
+          if (buyNowPrice.bonusDiscountUsdCents > 0) setBonus(null); // single-use
+        }}
+      />
       {reserveOpen ? (
         <form onSubmit={handleReserve} className="mt-4 space-y-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -492,7 +512,7 @@ export function ProductPurchasePanel({
       ) : (
         <Button
           size="lg"
-          variant="gold"
+          variant={canBuyNow && purchaseType === "full" ? "outline" : "gold"}
           className="w-full"
           onClick={() => {
             setReserveOpen(true);

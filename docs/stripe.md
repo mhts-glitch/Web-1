@@ -12,7 +12,7 @@ Everything stays off for buyers until step 7.
    (`sk_test_…`, from Stripe → Developers → API keys with test mode on). Keep
    `STRIPE_SECRET_KEY` for the live key (`sk_live_…`). Redeploy.
 3. **Admin → Payments → 1. Test:** press **Set up**, then **Sync catalog**.
-4. Turn **test mode** on. Place an order for "Rest of World" and pay with
+4. Turn **test mode** on. Open any phone on the site, press **Buy now** and pay with
    `4242 4242 4242 4242`, any future date, any CVC, and an address outside Africa.
 5. Check that the order shows **Paid**, then refund it under **Payments and refunds**.
 6. **2. Live:** press **Set up**, then **Sync catalog**.
@@ -29,6 +29,14 @@ is refused too, which catches most VPNs. Stripe does not accept a delivery addre
 A payment with a card issued in Africa is accepted but flagged for you to check.
 
 The country picker changes prices only. It never unlocks online payment.
+
+## Where buyers pay
+
+Every product page has a **Buy now** button for visitors outside Africa, and the bag has the same
+choice at checkout. It shows only for full payment. If the visitor picked an African country in the
+country picker, a line offers to switch to delivery outside Africa.
+
+When the button is hidden for a signed-in admin, a note only admins see says why and offers test mode.
 
 ## Payment methods
 
