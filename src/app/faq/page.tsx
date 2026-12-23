@@ -74,7 +74,7 @@ const GROUPS = [
       },
       {
         q: "Can I get a refund?",
-        a: "Yes. Ask within 3 days after you receive your order, by WhatsApp, phone or email, with your MTS reference. The money goes back the way you paid. The refund policy page has the full steps."
+        a: "Yes. Ask within 3 days after you receive your order, by WhatsApp, phone or email, with your MTS reference. You pay the courier to send the device back, and the money goes back the way you paid. The refund policy page has the full steps."
       },
       {
         q: "How does trade-in work?",

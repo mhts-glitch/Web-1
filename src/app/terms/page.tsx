@@ -31,7 +31,7 @@ export default function TermsPage() {
             },
             {
               title: "Refunds",
-              body: "You can ask for a refund within 3 days after you receive your order. The refund policy on this site explains how, and forms part of these terms. It does not limit any stronger rights the law in your country gives you."
+              body: "You can ask for a refund within 3 days after you receive your order, and you pay the courier to return the device. The refund policy on this site explains how, and forms part of these terms. It does not limit any stronger rights the law in your country gives you."
             },
             {
               title: "Devices and warranty",
