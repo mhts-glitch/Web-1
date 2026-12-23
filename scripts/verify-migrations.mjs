@@ -104,9 +104,9 @@ if (dupes.rows.length === 0) pass("SKU uniqueness");
 else fail("SKU uniqueness", JSON.stringify(dupes.rows));
 
 // Only customers' reviews may be public, so a fresh database starts with none.
-const samples = await db.query(`select count(*)::int as n from reviews where status = 'published'`);
-if (samples.rows[0].n === 0) pass("no sample reviews published");
-else fail("sample reviews", `${samples.rows[0].n} published without a customer`);
+const published = await db.query(`select count(*)::int as n from reviews where status = 'published'`);
+if (published.rows[0].n === 0) pass("review wall starts empty");
+else fail("review wall", `${published.rows[0].n} published without a customer`);
 
 // Every regional market must carry the 24-hour promise; rest of world is the exception.
 const slow = await db.query(`select code from countries where code <> 'US' and delivery_eta not like '%24 hours%'`);

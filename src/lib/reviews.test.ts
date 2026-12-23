@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { averageRating, countryBreakdown, monthKey, relativeDate, reviewCount, timelineMonths, timelineOrder, timelineSpanMonths } from "./data/reviews";
-import { SAMPLE_REVIEWS } from "./data/reviews.fixture";
+import { TEST_REVIEWS } from "./data/reviews.fixture";
 import { COUNTRIES, DELIVERY_PROMISE, LOGISTICS } from "./constants";
 
 describe("delivery policy", () => {
@@ -23,7 +23,7 @@ describe("delivery policy", () => {
 
 describe("review summary", () => {
   it("counts each country, busiest first", () => {
-    expect(countryBreakdown(SAMPLE_REVIEWS).map((entry) => [entry.country, entry.count])).toEqual([
+    expect(countryBreakdown(TEST_REVIEWS).map((entry) => [entry.country, entry.count])).toEqual([
       ["Kenya", 14],
       ["Germany", 7],
       ["Uganda", 7]
@@ -31,7 +31,7 @@ describe("review summary", () => {
   });
 
   it("averages every rating and never invents one", () => {
-    expect(averageRating(SAMPLE_REVIEWS.slice(0, 2).map((review, index) => ({ ...review, rating: index ? 2 : 5 })))).toBe(3.5);
+    expect(averageRating(TEST_REVIEWS.slice(0, 2).map((review, index) => ({ ...review, rating: index ? 2 : 5 })))).toBe(3.5);
     expect(averageRating([])).toBeNull();
     expect(countryBreakdown([])).toEqual([]);
     expect(reviewCount(1)).toBe("1 review");
@@ -40,11 +40,11 @@ describe("review summary", () => {
 
 describe("review timeline", () => {
   it("groups by month, newest first", () => {
-    const months = timelineMonths(SAMPLE_REVIEWS);
+    const months = timelineMonths(TEST_REVIEWS);
     expect(months).toHaveLength(7);
     expect(months[0]).toMatchObject({ label: "Dec 2026", count: 4 });
     expect(months[6]).toMatchObject({ label: "Jun 2026", count: 4 });
-    expect(timelineSpanMonths(SAMPLE_REVIEWS)).toBe(6);
+    expect(timelineSpanMonths(TEST_REVIEWS)).toBe(6);
     expect(timelineSpanMonths([])).toBe(0);
   });
 
@@ -55,8 +55,8 @@ describe("review timeline", () => {
   });
 
   it("opens with one review from every month and keeps them all", () => {
-    const ordered = timelineOrder(SAMPLE_REVIEWS);
-    expect(new Set(ordered.map((review) => review.id)).size).toBe(SAMPLE_REVIEWS.length);
+    const ordered = timelineOrder(TEST_REVIEWS);
+    expect(new Set(ordered.map((review) => review.id)).size).toBe(TEST_REVIEWS.length);
     expect(new Set(ordered.slice(0, 7).map((review) => monthKey(review.createdAt))).size).toBe(7);
   });
 });

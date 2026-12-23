@@ -7,7 +7,7 @@ WhatsApp, mobile money and bank options.
 
 Everything stays off for buyers until step 7.
 
-1. **Admin → Database:** apply `0013_stripe_payments` and `0014_real_reviews_only`.
+1. **Admin → Database:** apply `0013_stripe_payments` and `0014_reviews_privacy`.
 2. **Vercel → web1 → Environment Variables:** add `STRIPE_TEST_SECRET_KEY`
    (`sk_test_…`, from Stripe → Developers → API keys with test mode on). Keep
    `STRIPE_SECRET_KEY` for the live key (`sk_live_…`). Redeploy.
