@@ -22,6 +22,10 @@ const SECTIONS = [
     body: "Send back the device with everything that came in the box, in the condition you received it. Sign out of iCloud, Google or Samsung first and remove any screen lock, because we cannot accept a locked device. Our team gives you the return address and courier before you send anything."
   },
   {
+    title: "Who pays for the return",
+    body: "You pay the courier to send the device back to us. We refund the price of your order, not the cost of returning it."
+  },
+  {
     title: "When you get your money",
     body: "Once we have checked the returned device, we refund the way you paid. Online payments go back to the same card or payment account through Stripe, and banks usually show the money within 5 to 10 business days. We cannot refund to a different card or person."
   },
