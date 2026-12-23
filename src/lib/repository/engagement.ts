@@ -98,10 +98,11 @@ async function loadPublishedReviews(): Promise<Review[]> {
     // Public columns only: never the reviewer's email or order reference.
     .select("id, customer_name, country, city, rating, title, body, product_name, verified, created_at")
     .eq("status", "published")
-    // The old sample rows have neither, and every customer's review has at least one.
-    .or("order_reference.not.is.null,email.not.is.null")
+    // Every published review shows, including operator-approved ones collected
+    // outside the form (no email/order reference). The old sample rows this
+    // filter used to hide were deleted by migration 0014.
     .order("created_at", { ascending: false })
-    .limit(300);
+    .limit(1000);
   if (error) throw new Error(error.message);
   return (data ?? []).map((row) => ({
     id: row.id,
@@ -118,7 +119,7 @@ async function loadPublishedReviews(): Promise<Review[]> {
 }
 
 export const REVIEWS_TAG = "published-reviews";
-const cachedPublishedReviews = unstable_cache(loadPublishedReviews, ["published-reviews-v1"], { revalidate: 300, tags: [REVIEWS_TAG] });
+const cachedPublishedReviews = unstable_cache(loadPublishedReviews, ["published-reviews-v2"], { revalidate: 300, tags: [REVIEWS_TAG] });
 
 /** Customers' published reviews for the public wall, newest first. Never throws. */
 export async function listPublishedReviews(): Promise<Review[]> {
