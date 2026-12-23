@@ -510,7 +510,7 @@ function Recovery(props: {
         )}
         {props.onPayByCard ? (
           <Button type="button" variant="outline" onClick={props.onPayByCard}>
-            <CreditCard className="size-4" /> Pay by card instead (normal card checkout)
+            <CreditCard className="size-4" /> Pay with Stripe instead
           </Button>
         ) : null}
         <a href={help} target="_blank" rel="noopener noreferrer" className="text-center text-[12px] text-champagne hover:text-champagne-light">

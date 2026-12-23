@@ -18,7 +18,7 @@ const UsdcPay = dynamic(() => import("@/components/checkout/usdc-pay").then((mod
 const usd = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 /**
- * Online payment for an order: card (Paystack) and USDC (Privy), each a tap
+ * Online payment for an order: Stripe and USDC (Privy), each a tap
  * away from the other, so a buyer whose bank declines one can finish with the
  * other without starting over.
  */
@@ -40,8 +40,8 @@ export function OnlinePay(props: {
     <div className="grid gap-3">
       {props.test ? (
         <p className="rounded-xl border border-sky-400/25 bg-sky-400/[0.06] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-sky-100/80">
-          Admin test mode: card payments use Paystack test cards and USDC uses the Base Sepolia test network. No real money moves, and
-          this order is marked as a test so it is never shipped.
+          Admin test mode: Stripe uses test cards (4242 4242 4242 4242) and USDC uses the Base Sepolia test network. No real money moves,
+          and this order is marked as a test so it is never shipped.
         </p>
       ) : null}
       {props.notice}
@@ -57,7 +57,7 @@ export function OnlinePay(props: {
               className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] transition-colors ${method === entry ? "border-champagne/50 bg-champagne/[0.08] text-ivory" : "border-white/10 text-ivory/55 hover:text-ivory"}`}
             >
               {entry === "card" ? <CreditCard className="size-4" /> : <Wallet className="size-4" />}
-              {entry === "card" ? "Card" : "USDC (more options)"}
+              {entry === "card" ? "Card & more" : "USDC"}
             </button>
           ))}
         </div>
@@ -81,7 +81,7 @@ export function OnlinePay(props: {
   );
 }
 
-/** Sends the buyer to Paystack's secure card page; they come back to /pay/<reference>. */
+/** Sends the buyer to Stripe's payment page; they come back to /pay/<reference>. */
 export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, error }: {
   reference: string;
   email?: string;
@@ -102,33 +102,34 @@ export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, 
     setBusy(true);
     setMessage(null);
     try {
-      const response = await fetch("/api/payments/card", {
+      const response = await fetch("/api/payments/stripe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "start", reference, email })
+        body: JSON.stringify({ action: "start", reference, email, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; url?: string; error?: string } | null;
-      if (!data?.ok || !data.url) throw new Error(data?.error ?? "Card payment is unavailable right now.");
+      if (!data?.ok || !data.url) throw new Error(data?.error ?? "Online payment is unavailable right now.");
       savePayment(reference, { email, card: true, method: "card" });
       window.location.assign(data.url);
     } catch (failure) {
       const reason = failure instanceof Error ? failure.message : String(failure);
-      reportPaymentEvent({ reference, method: "card", stage: "checkout", outcome: "failed", provider: "paystack", reason });
+      reportPaymentEvent({ reference, method: "card", stage: "checkout", outcome: "failed", provider: "stripe", reason });
       setMessage(reason);
       setBusy(false);
     }
   }
 
-  const help = `${COMPANY.whatsappBase}?text=${encodeURIComponent(`Hello, I am trying to pay order ${reference} by card and need help.`)}`;
+  const help = `${COMPANY.whatsappBase}?text=${encodeURIComponent(`Hello, I am trying to pay order ${reference} online and need help.`)}`;
 
   return (
     <div className="rounded-2xl border border-champagne/25 bg-champagne/[0.04] p-5">
       <p className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-champagne">
-        <CreditCard className="size-3.5" /> Pay now by card
+        <CreditCard className="size-3.5" /> Pay now, securely
       </p>
       <p className="mt-3 text-[13px] leading-relaxed text-ivory/65">
         {amount ? <>Total: <span className="text-ivory">{amount}</span>. </> : null}
-        Visa, Mastercard or American Express, on Paystack&apos;s secure checkout. You return here when it is done.
+        Card, Apple Pay, Google Pay and the local methods for your country, on Stripe&apos;s secure page. You enter your delivery address
+        there and return here when it is done.
       </p>
       <div className="mt-4">
         <Label htmlFor={`card-email-${reference}`}>Email for your receipt</Label>
@@ -146,7 +147,7 @@ export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, 
         <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-3.5 py-2.5 text-[12px] leading-relaxed text-amber-100/80">
           {message}
           <span className="mt-1 block text-ivory/50">
-            Try a different card (a debit card works best){onUseUsdc ? ", pay with USDC instead" : ""}, or{" "}
+            Try a different card or payment method{onUseUsdc ? ", pay with USDC instead" : ""}, or{" "}
             <a href={help} target="_blank" rel="noopener noreferrer" className="text-champagne hover:text-champagne-light">
               message us on WhatsApp
             </a>
@@ -155,17 +156,17 @@ export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, 
         </div>
       ) : null}
       <Button type="button" variant="gold" className="mt-4 w-full" disabled={busy} onClick={() => void start()}>
-        {busy ? <Loader2 className="size-4 animate-spin" /> : amount ? `Pay ${amount} by card` : "Pay by card"}
+        {busy ? <Loader2 className="size-4 animate-spin" /> : amount ? `Pay ${amount}` : "Pay now"}
       </Button>
       {onUseUsdc ? (
         <button type="button" onClick={onUseUsdc} className="mt-3 w-full text-center text-[12px] text-champagne/85 hover:text-champagne">
-          Card declined? Pay with USDC instead (other card providers or bank transfer)
+          Payment declined? Pay with USDC instead
         </button>
       ) : null}
       <PaymentTips amount={amount} card />
       <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-ivory/40">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-champagne/70" />
-        Your card details go only to Paystack, never to us. Your order is marked paid only when Paystack confirms the payment.
+        Your payment details go only to Stripe, never to us. Import duty is included, and you can ask for a refund within 3 days of delivery.
       </p>
     </div>
   );

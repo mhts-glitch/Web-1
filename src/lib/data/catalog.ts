@@ -253,4 +253,3 @@ const TRADE_IN_SLUGS = [
 export const TRADE_IN_MODELS = CATALOG.filter((product) => TRADE_IN_SLUGS.includes(product.slug));
 
 export type { Brand };
-export { SEED_REVIEWS as REVIEWS } from "./reviews";

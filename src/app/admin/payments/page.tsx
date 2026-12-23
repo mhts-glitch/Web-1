@@ -3,7 +3,12 @@ import { requireAdmin } from "@/lib/auth";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isPayTestMode } from "@/lib/repository/payments";
 import { getReceivingAddress } from "@/lib/repository/usdc";
-import { isCardConfigured } from "@/lib/repository/card";
+import { listStripePayments, methodLabel } from "@/lib/repository/stripe";
+import { goLiveChecks, isStripeLiveOn, stripeSetupState } from "@/lib/repository/stripe-admin";
+import { refundWindow } from "@/lib/stripe/core";
+import { formatDate } from "@/lib/utils";
+import { StripeSetup } from "@/components/admin/stripe-setup";
+import { RefundDesk, type RefundRow } from "@/components/admin/refund-desk";
 import { cloudApiConfig } from "@/lib/broadcast";
 import { PayTestToggle } from "@/components/admin/pay-test-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +42,12 @@ async function loadEvents() {
   return { events: (data ?? []) as EventRow[], ready: !error };
 }
 
+const windowText = (deliveredAt: string | null) => {
+  const { state, endsAt } = refundWindow(deliveredAt);
+  if (state === "not-delivered") return "Not delivered yet";
+  return `${state === "open" ? "Refund window ends" : "Refund window ended"} ${formatDate(endsAt!)}`;
+};
+
 function Check({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   return (
     <li className="flex items-start gap-3 py-2">
@@ -51,14 +62,38 @@ function Check({ ok, label, detail }: { ok: boolean; label: string; detail: stri
 
 export default async function AdminPaymentsPage() {
   const me = await requireAdmin();
-  const [testMode, { events, ready }] = await Promise.all([isPayTestMode(me), loadEvents()]);
+  const [testMode, { events, ready }, payments, test, liveState, liveOn, checks] = await Promise.all([
+    isPayTestMode(me),
+    loadEvents(),
+    listStripePayments(),
+    stripeSetupState("test"),
+    stripeSetupState("live"),
+    isStripeLiveOn(),
+    goLiveChecks()
+  ]);
+  const owner = me.role === "admin";
+  const refundRows: RefundRow[] = payments.rows.map((row) => ({
+    id: row.id,
+    reference: row.reference,
+    test: row.test,
+    status: row.status,
+    customerName: row.customerName,
+    method: [methodLabel(row.method), row.card_brand].filter(Boolean).join(" · "),
+    paidAt: formatDate(row.paid_at ?? row.created_at, { dateStyle: "medium", timeStyle: "short" }),
+    amountUsdCents: row.amount_usd_cents,
+    refundedUsdCents: row.refunded_usd_cents,
+    window: windowText(row.deliveredAt),
+    windowOpen: refundWindow(row.deliveredAt).state !== "closed",
+    note: row.note,
+    dashboardUrl: row.payment_intent_id ? `https://dashboard.stripe.com/${row.test ? "test/" : ""}payments/${row.payment_intent_id}` : null
+  }));
   const live = events.filter((event) => !event.test);
 
   // Attempts that ended: succeeded, failed or cancelled (live buyers only).
   const groups = new Map<string, { succeeded: number; failed: number; cancelled: number }>();
   for (const event of live) {
     if (event.outcome === "started") continue;
-    const key = [event.method === "card" ? "Card" : "USDC", event.provider, event.payment_method].filter(Boolean).join(" · ");
+    const key = [event.method === "card" ? "Online" : "USDC", event.provider, event.payment_method].filter(Boolean).join(" · ");
     const entry = groups.get(key) ?? { succeeded: 0, failed: 0, cancelled: 0 };
     entry[event.outcome] += 1;
     groups.set(key, entry);
@@ -76,8 +111,8 @@ export default async function AdminPaymentsPage() {
       <div>
         <h2 className="text-[17px] font-medium text-ivory">Payments</h2>
         <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-ivory/40">
-          Online payment for buyers in the US and Europe: card (Paystack) and USDC (Privy). Every failed or cancelled attempt is listed
-          here, and the team is alerted in the Inbox{cloudApiConfig() && process.env.PAYMENT_ALERT_PHONE ? " and on WhatsApp" : ""}.
+          Online payment through Stripe for buyers outside Africa, with USDC as an extra choice in the US and Europe. Every failed or
+          cancelled attempt is listed here, and the team is alerted in the Inbox{cloudApiConfig() && process.env.PAYMENT_ALERT_PHONE ? " and on WhatsApp" : ""}.
         </p>
       </div>
 
@@ -95,27 +130,51 @@ export default async function AdminPaymentsPage() {
           <PayTestToggle on={testMode} />
         </div>
         <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-[12px] leading-relaxed text-ivory/55">
-          <li>Turn test mode on, then add a phone to your bag (pay in full) and go to checkout. The card and USDC options appear.</li>
+          <li>Turn test mode on, then add a phone to your bag (pay in full) and go to checkout. The online options appear.</li>
           <li>
-            Card: choose Card, reserve, press Pay. On Paystack&apos;s test page use card <code className="font-mono text-ivory/75">4084 0840 8408 4081</code>,
-            any future expiry, CVV <code className="font-mono text-ivory/75">408</code>, PIN <code className="font-mono text-ivory/75">0000</code>, OTP{" "}
-            <code className="font-mono text-ivory/75">123456</code>. Paystack&apos;s docs list cards that decline, to test the recovery screen.
+            Choose &quot;Pay online&quot;, reserve, then press Pay. On Stripe&apos;s page use card{" "}
+            <code className="font-mono text-ivory/75">4242 4242 4242 4242</code>, any future date, any CVC, and an address outside Africa.
+          </li>
+          <li>
+            To see a decline, use <code className="font-mono text-ivory/75">4000 0000 0000 0002</code>. For a bank approval step, use{" "}
+            <code className="font-mono text-ivory/75">4000 0025 0000 3155</code>.
           </li>
           <li>
             USDC: choose USDC, reserve, press Pay and sign in with your email. Get free test USDC for your wallet address on{" "}
             <a href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer" className="text-champagne hover:text-champagne-light">faucet.circle.com</a>{" "}
             (network: Base Sepolia), then press Pay again. The top-up window runs in sandbox mode.
           </li>
-          <li>Check the order turns Paid in Orders, an alert lands in the Inbox, and the attempt shows below.</li>
+          <li>Check the order turns Paid in Orders, an alert lands in the Inbox, and the payment shows below. Then refund it there.</li>
         </ol>
       </div>
 
+      {payments.ready ? (
+        owner ? (
+          <StripeSetup states={{ test, live: liveState }} liveOn={liveOn} checks={checks} />
+        ) : null
+      ) : (
+        <p className="surface border-amber-400/30 p-5 text-[12.5px] text-amber-100/80">
+          Stripe needs one database update first. Open{" "}
+          <Link href="/admin/database" className="text-champagne hover:text-champagne-light">
+            Admin → Database
+          </Link>{" "}
+          and run 0013_stripe_payments.
+        </p>
+      )}
+
       <div className="surface p-5">
-        <h3 className="text-[13.5px] font-medium text-ivory">Setup</h3>
+        <h3 className="text-[13.5px] font-medium text-ivory">Payments and refunds</h3>
+        <p className="mt-1 text-[12px] leading-relaxed text-ivory/45">
+          Buyers can ask for a refund within 3 days of delivery, counted from when you mark the order Delivered. Money goes back the way
+          the buyer paid. {owner ? "" : "Only the owner can refund."}
+        </p>
+        <RefundDesk rows={refundRows} canRefund={owner} />
+      </div>
+
+      <div className="surface p-5">
+        <h3 className="text-[13.5px] font-medium text-ivory">Other setup</h3>
         <ul className="mt-2 divide-y divide-white/5">
-          <Check ok={ready} label="Database tables" detail="Migration 0012_online_payments (Admin → Database)." />
-          <Check ok={isCardConfigured()} label="Card payments (live)" detail="PAYSTACK_SECRET_KEY (sk_live_…) in Vercel, and the webhook URL set in Paystack." />
-          <Check ok={isCardConfigured({ test: true })} label="Card payments (test)" detail="PAYSTACK_TEST_SECRET_KEY (sk_test_…) in Vercel." />
+          <Check ok={ready} label="Payment log" detail="Migration 0012_online_payments, the log of payment attempts (Admin → Database)." />
           <Check ok={Boolean(getReceivingAddress())} label="USDC wallet" detail="USDC_RECEIVING_ADDRESS: the wallet on Base that receives payments." />
           <Check
             ok={Boolean(getReceivingAddress({ test: true }))}
@@ -128,9 +187,6 @@ export default async function AdminPaymentsPage() {
             detail="PAYMENT_ALERT_PHONE plus the WhatsApp Cloud API. Inbox alerts work without it."
           />
         </ul>
-        <p className="mt-3 text-[11.5px] text-ivory/35">
-          Paystack webhook URL: <code className="font-mono text-ivory/60">https://mahanditech.co.ke/api/payments/card/webhook</code>
-        </p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -205,7 +261,7 @@ export default async function AdminPaymentsPage() {
                   {event.country ? <span className="ml-1.5 text-[10px] text-ivory/35">{event.country}</span> : null}
                 </td>
                 <td className="px-5 py-2.5 text-ivory/65">
-                  {[event.method === "card" ? "Card" : "USDC", event.provider, event.payment_method].filter(Boolean).join(" · ")}
+                  {[event.method === "card" ? "Online" : "USDC", event.provider, event.payment_method].filter(Boolean).join(" · ")}
                 </td>
                 <td className="px-5 py-2.5 text-ivory/50">{event.stage}</td>
                 <td className="px-5 py-2.5">

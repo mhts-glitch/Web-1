@@ -15,11 +15,11 @@ const GROUPS = [
     items: [
       {
         q: "How do I place an order?",
-        a: "Choose your exact device configuration, add it to your bag, and reserve the order. You will receive an MTS reference instantly, then confirm payment and delivery with our team on WhatsApp or by phone."
+        a: "Choose your exact device configuration, add it to your bag, and reserve the order. You will receive an MTS reference instantly. Outside Africa you can then pay online; everywhere else you confirm payment and delivery with our team on WhatsApp or by phone."
       },
       {
-        q: "Why is there no card checkout?",
-        a: "We handle every order personally. Assisted checkout protects you from fraud, lets us confirm the exact device, and lets us give you the correct regional payment details in your currency."
+        q: "Can I pay by card on the website?",
+        a: "Yes, if you are outside Africa. You pay on Stripe's secure page by card, Apple Pay, Google Pay or a local method for your country, and we never see your card details. In our African markets our team gives you the right mobile money or bank details for your country."
       },
       {
         q: "Can I change my order after reserving it?",
@@ -32,7 +32,7 @@ const GROUPS = [
     items: [
       {
         q: "Which payment methods do you accept?",
-        a: "Kenya: M-Pesa, Mombasa shop pickup, bank transfer. Uganda, Rwanda, Zambia: MTN Mobile Money and Airtel Money. Tanzania: Tigo Pesa and Vodacom M-Pesa. Zimbabwe, Malawi, and rest of world: Mukuru, Western Union, or direct arrangement in USD."
+        a: "Kenya: M-Pesa, Mombasa shop pickup, bank transfer. Uganda, Rwanda, Zambia: MTN Mobile Money and Airtel Money. Tanzania: Tigo Pesa and Vodacom M-Pesa. Zimbabwe and Malawi: Mukuru or Western Union. Outside Africa: online by card, Apple Pay, Google Pay and local methods through Stripe, or Western Union."
       },
       {
         q: "How do I verify payment details?",
@@ -53,7 +53,11 @@ const GROUPS = [
       },
       {
         q: "Do you deliver outside those countries?",
-        a: "Yes — worldwide, by DHL Express or FedEx. Rest-of-world delivery, insurance and clearance are quoted before you pay and typically arrive in 2–5 business days. Our seven regional markets are never subject to that longer window."
+        a: "Yes — worldwide, by DHL Express or FedEx. Orders outside our seven regional markets typically arrive in 2–5 business days."
+      },
+      {
+        q: "Will I have to pay import duty?",
+        a: "No. We pay import duty and clearance on every order. If anyone asks you for a duty payment, contact us before paying."
       }
     ]
   },
@@ -66,7 +70,11 @@ const GROUPS = [
       },
       {
         q: "What warranty do I get?",
-        a: "12 months on brand-new devices and 6 months on certified pre-owned, documented in a warranty certificate attached to your invoice. Report any issue within 48 hours of delivery."
+        a: "12 months on brand-new devices and 6 months on certified pre-owned, documented in a warranty certificate attached to your invoice."
+      },
+      {
+        q: "Can I get a refund?",
+        a: "Yes. Ask within 3 days after you receive your order, by WhatsApp, phone or email, with your MTS reference. The money goes back the way you paid. The refund policy page has the full steps."
       },
       {
         q: "How does trade-in work?",

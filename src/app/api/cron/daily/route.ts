@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getRateSettings } from "@/lib/rates";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { settleStripePayment, unsettledStripePayments } from "@/lib/repository/stripe";
+import { logStripeOutcome } from "@/lib/repository/payments";
 import { buildAlertQueue } from "@/lib/alerts";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +18,7 @@ function authorized(request: Request) {
  * Single daily job.
  *
  * Vercel Hobby allows one cron run per day, so FX refresh and alert
- * evaluation share a schedule. Both steps are idempotent and reconciliation
+ * evaluation share a schedule. All steps are idempotent and reconciliation
  * based: a missed run is caught up on the next one.
  */
 export async function GET(request: Request) {
@@ -51,12 +53,24 @@ export async function GET(request: Request) {
     fxWritten = !rateError;
   }
 
+  // Catches any Stripe payment whose webhook never arrived.
+  let paymentsChecked = 0;
+  for (const payment of await unsettledStripePayments()) {
+    try {
+      await logStripeOutcome(await settleStripePayment(payment));
+      paymentsChecked += 1;
+    } catch (error) {
+      console.warn("[mahandi] could not recheck Stripe payment %s", payment.reference, error);
+    }
+  }
+
   const alerts = await buildAlertQueue();
 
   return NextResponse.json({
     ok: true,
     at: new Date().toISOString(),
     fx: { source: rates.source, updatedAt: rates.updatedAt, written: fxWritten },
+    payments: { checked: paymentsChecked },
     alerts: { queued: alerts.length, items: alerts.slice(0, 25) }
   });
 }

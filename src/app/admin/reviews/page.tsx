@@ -1,13 +1,13 @@
 import { ReviewModeration } from "@/components/admin/review-moderation";
-import { listPendingReviews } from "@/lib/repository/engagement";
-import { SEED_REVIEWS } from "@/lib/data/reviews";
+import { listPendingReviews, listPublishedReviews } from "@/lib/repository/engagement";
+import { countryBreakdown, reviewCount } from "@/lib/data/reviews";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { Badge } from "@/components/ui/badge";
 
 export const metadata = { title: "Reviews", robots: { index: false, follow: false } };
 
 export default async function AdminReviewsPage() {
-  const pending = await listPendingReviews();
+  const [pending, published] = await Promise.all([listPendingReviews(), listPublishedReviews()]);
   const live = Boolean(getSupabaseAdminClient());
 
   return (
@@ -16,8 +16,8 @@ export default async function AdminReviewsPage() {
         <div>
           <h2 className="text-[17px] font-medium text-ivory">Review queue</h2>
           <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-ivory/40">
-            Publish only after the order reference matches a completed order. Publishing sends a pre-written WhatsApp update to
-            the customer; rejecting asks them to confirm their reference.
+            A review gets the Verified badge only when its order reference belongs to a delivered order. Publish fair criticism too: a
+            low rating is not a reason to reject.
           </p>
         </div>
         <Badge variant={live ? "success" : "warning"}>{live ? "Live database" : "Local mode"}</Badge>
@@ -25,8 +25,7 @@ export default async function AdminReviewsPage() {
 
       {!live ? (
         <p className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-[11.5px] leading-relaxed text-amber-100/70">
-          Without a Supabase service key, submissions are not persisted, so this queue is empty. The {SEED_REVIEWS.length}
-          seeded reviews below are static and always visible on the storefront.
+          Without a Supabase service key, submissions are not persisted, so this queue is empty.
         </p>
       ) : null}
 
@@ -48,17 +47,12 @@ export default async function AdminReviewsPage() {
       </div>
 
       <div className="mt-10">
-        <h3 className="text-[14px] font-medium text-ivory">Published history</h3>
+        <h3 className="text-[14px] font-medium text-ivory">On the site</h3>
         <p className="mt-1 text-[11.5px] text-ivory/40">
-          {SEED_REVIEWS.length} verified reviews are live, distributed across {new Set(SEED_REVIEWS.map((review) => review.country)).size} markets.
+          {published.length > 0 ? `${reviewCount(published.length)} from customers.` : "No customer reviews are published yet."}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {Object.entries(
-            SEED_REVIEWS.reduce<Record<string, number>>((acc, review) => {
-              acc[review.country] = (acc[review.country] ?? 0) + 1;
-              return acc;
-            }, {})
-          ).map(([country, count]) => (
+          {countryBreakdown(published).map(({ country, count }) => (
             <span key={country} className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-ivory/45">
               {country} <span className="text-ivory/70">{count}</span>
             </span>

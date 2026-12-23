@@ -1,7 +1,9 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { createReference } from "../reference";
 import { getSupabaseAdminClient } from "../supabase/admin";
-import type { ChatMessage, ChatThread } from "../types";
+import type { ChatMessage, ChatThread, Review } from "../types";
+import { TEST_ORDER_NOTE } from "../usdc-shared";
 import type { AlertInput, ReviewInput } from "../validation";
 import { memory } from "./memory";
 
@@ -62,6 +64,7 @@ export async function createReview(data: ReviewInput) {
       product_name: data.productName ?? null,
       order_reference: data.orderReference ?? null,
       email: data.email || null,
+      city: data.city || null,
       verified: false,
       status: "pending"
     })
@@ -71,29 +74,60 @@ export async function createReview(data: ReviewInput) {
   return row;
 }
 
-/** Every review submitted against a given order reference. */
-export async function getReviewsByReference(reference: string) {
+/** Reviews submitted against an order reference, optionally only those from one email address. */
+export async function getReviewsByReference(reference: string, email?: string) {
   const admin = getSupabaseAdminClient();
   if (!admin) return [];
   const { data } = await admin
     .from("reviews")
-    .select("id, rating, title, body, status, verified, created_at, product_name")
-    .ilike("order_reference", reference.trim())
+    .select("id, rating, title, body, status, verified, created_at, product_name, email")
+    .ilike("order_reference", likeExact(reference.trim()))
     .order("created_at", { ascending: false });
-  return data ?? [];
+  const rows = data ?? [];
+  return email ? rows.filter((row) => row.email?.trim().toLowerCase() === email.trim().toLowerCase()) : rows;
 }
 
-/** Published reviews for the public wall, newest first. */
-export async function listPublishedReviews(limit = 200) {
+/** Escapes LIKE wildcards, so "%" matches a percent sign and not every row. */
+const likeExact = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
+async function loadPublishedReviews(): Promise<Review[]> {
   const admin = getSupabaseAdminClient();
   if (!admin) return [];
-  const { data } = await admin
+  const { data, error } = await admin
     .from("reviews")
-    .select("*")
+    // Public columns only: never the reviewer's email or order reference.
+    .select("id, customer_name, country, city, rating, title, body, product_name, verified, created_at")
     .eq("status", "published")
+    // The old sample rows have neither, and every customer's review has at least one.
+    .or("order_reference.not.is.null,email.not.is.null")
     .order("created_at", { ascending: false })
-    .limit(limit);
-  return data ?? [];
+    .limit(300);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    customerName: row.customer_name,
+    country: row.country,
+    city: row.city ?? undefined,
+    rating: row.rating,
+    title: row.title,
+    body: row.body,
+    productName: row.product_name ?? undefined,
+    verified: row.verified,
+    createdAt: row.created_at
+  }));
+}
+
+export const REVIEWS_TAG = "published-reviews";
+const cachedPublishedReviews = unstable_cache(loadPublishedReviews, ["published-reviews-v1"], { revalidate: 300, tags: [REVIEWS_TAG] });
+
+/** Customers' published reviews for the public wall, newest first. Never throws. */
+export async function listPublishedReviews(): Promise<Review[]> {
+  try {
+    return await cachedPublishedReviews();
+  } catch (error) {
+    console.warn("[mahandi] reviews unavailable", error);
+    return [];
+  }
 }
 
 export async function listPendingReviews() {
@@ -108,11 +142,23 @@ export async function listPendingReviews() {
   return data ?? [];
 }
 
-export async function approveReview(id: string, verified: boolean) {
+/** Publishes a review. It is marked verified only when its reference belongs to a delivered order. */
+export async function publishReview(id: string): Promise<{ verified: boolean }> {
   const admin = getSupabaseAdminClient();
-  if (!admin) return;
+  if (!admin) return { verified: false };
+  const { data: review, error: readError } = await admin.from("reviews").select("order_reference").eq("id", id).maybeSingle();
+  if (readError) throw new Error(readError.message);
+  if (!review) throw new Error("This review no longer exists.");
+
+  let verified = false;
+  const reference = review.order_reference?.trim().toUpperCase();
+  if (reference) {
+    const { data: order } = await admin.from("order_intents").select("status, notes").eq("reference", reference).maybeSingle();
+    verified = order?.status === "delivered" && !(order.notes ?? "").includes(TEST_ORDER_NOTE);
+  }
   const { error } = await admin.from("reviews").update({ status: "published", verified }).eq("id", id);
   if (error) throw new Error(error.message);
+  return { verified };
 }
 
 /** Reject a review, or take a previously published one down. */

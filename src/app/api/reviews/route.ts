@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 /** Published reviews submitted through the site (newest first). */
 export async function GET() {
   try {
-    const rows = await listPublishedReviews(200);
+    const rows = await listPublishedReviews();
     return NextResponse.json(
       { ok: true, reviews: rows },
       { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } }

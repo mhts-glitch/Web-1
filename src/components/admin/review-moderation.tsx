@@ -30,7 +30,9 @@ export function ReviewModeration({ rows }: { rows: QueueRow[] }) {
     startTransition(async () => {
       const result = await decideReviewAction({ id: row.id, decision });
       if (result.ok) {
-        toast.success(decision === "publish" ? "Published — tell the customer" : "Rejected");
+        toast.success(
+          decision === "reject" ? "Rejected" : result.verified ? "Published as verified" : "Published without the Verified badge: no delivered order has this reference"
+        );
         if (row.orderReference) {
           const text = await reviewNoticeText(row.orderReference, decision === "publish" ? "published" : "rejected");
           window.open(`${COMPANY.whatsappBase}?text=${encodeURIComponent(text)}`, "_blank", "noopener");

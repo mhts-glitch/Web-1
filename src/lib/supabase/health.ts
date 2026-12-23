@@ -36,7 +36,11 @@ export const REQUIRED_TABLES = [
   "admin_audit_logs",
   "profiles",
   "addresses",
-  "wishlists"
+  "wishlists",
+  "payment_events",
+  "stripe_payments",
+  "stripe_catalog",
+  "stripe_webhooks"
 ] as const;
 
 export type TableCheck = {

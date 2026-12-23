@@ -9,7 +9,7 @@ import { getServerRegion } from "@/lib/region";
 import { getRateSettings } from "@/lib/rates";
 import { trackRateLimit } from "@/lib/rate-limit";
 import { buildOrderMessage, whatsappUrl } from "@/lib/whatsapp";
-import { COMPANY, getCountry } from "@/lib/constants";
+import { COMPANY, FALLBACK_COUNTRY, getCountry } from "@/lib/constants";
 import { classifyOrderFailure, orderFailureStatus } from "@/lib/order-failures";
 import { CARD_METHOD_NAME, TEST_ORDER_NOTE, USDC_METHOD_NAME, orderUsdAmount, usdToUnits } from "@/lib/usdc-shared";
 import { createUsdcPayment } from "@/lib/repository/usdc";
@@ -36,22 +36,23 @@ export async function POST(request: Request) {
   const bonus = await getActiveBonus(user?.id).catch(() => null);
   const unitsPerUsd = rates.rates[region.currency] ?? 1;
 
-  // Online payment (card or USDC) is offered only to US and European visitors
-  // on USD pricing, for outright purchases, or to an admin in test mode. The
-  // browser hides it elsewhere; this is the real check.
+  // Online payment is offered only to visitors outside Africa, for outright
+  // purchases delivered to our "Rest of World" region, or to an admin in test
+  // mode. The browser hides it elsewhere; this is the real check.
   const payingUsdc = payload.paymentMethod === USDC_METHOD_NAME;
   const payingCard = payload.paymentMethod === CARD_METHOD_NAME;
-  const options = await getPaymentOptions({ user, ipCountry: region.ipCountry, currency: region.currency });
+  const options = await getPaymentOptions({ user, ipCountry: region.ipCountry, ipContinent: region.ipContinent, currency: region.currency });
   if (payingUsdc || payingCard) {
     const outright = payload.items.every((item) => item.purchaseType === "full");
-    if (!outright || (payingUsdc && !options.usdc) || (payingCard && !options.card)) {
+    const deliversAbroad = options.test || getCountry(payload.countryCode).code === FALLBACK_COUNTRY;
+    if (!outright || !deliversAbroad || (payingUsdc && !options.usdc) || (payingCard && !options.card)) {
       return NextResponse.json(
         { ok: false, error: "This payment method is not available for this order. Please choose another one." },
         { status: 400 }
       );
     }
     if (payingCard && !payload.email) {
-      return NextResponse.json({ ok: false, error: "Enter your email address to pay by card (your receipt is sent there)." }, { status: 400 });
+      return NextResponse.json({ ok: false, error: "Enter your email address to pay online. Your receipt is sent there." }, { status: 400 });
     }
     if (options.test) payload.notes = `${TEST_ORDER_NOTE} ${payload.notes ?? ""}`.trim();
   }
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
       bonus
     });
     // Online orders get a USDC payment too (when available), so a buyer whose
-    // card is declined can switch to USDC without starting over, and back.
+    // payment is declined can switch to USDC without starting over, and back.
     let usdcToken: string | null = null;
     if ((payingUsdc || payingCard) && options.usdc) {
       try {

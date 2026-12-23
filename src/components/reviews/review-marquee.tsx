@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Star } from "lucide-react";
-import type { SeedReview } from "@/lib/data/reviews";
-import { REVIEW_FLAGS } from "@/lib/data/reviews";
+import type { Review } from "@/lib/types";
+import { reviewFlag } from "@/lib/data/reviews";
 import { cn } from "@/lib/utils";
 
 /** Stars that pop in one after another the first time they scroll into view. */
@@ -72,7 +72,7 @@ export function CountUp({ value, decimals = 0, suffix = "" }: { value: number; d
   );
 }
 
-function ReviewCard({ review }: { review: SeedReview }) {
+function ReviewCard({ review }: { review: Review }) {
   return (
     <figure className="w-[300px] shrink-0 rounded-[22px] border border-white/8 bg-[#111113]/85 p-5 transition-colors hover:border-champagne/25 sm:w-[360px]">
       <div className="flex items-center justify-between">
@@ -90,7 +90,7 @@ function ReviewCard({ review }: { review: SeedReview }) {
           {review.customerName.charAt(0)}
         </span>
         <span className="min-w-0 truncate">
-          {review.customerName} · {REVIEW_FLAGS[review.country] ?? ""} {review.city ?? review.country}
+          {review.customerName} · {reviewFlag(review.country)} {review.city ?? review.country}
           {review.productName ? ` · ${review.productName}` : ""}
         </span>
       </figcaption>
@@ -102,9 +102,20 @@ function ReviewCard({ review }: { review: SeedReview }) {
  * Two rows of review cards drifting in opposite directions. Hover or focus
  * pauses a row; reduced motion turns it into a plain scrollable strip.
  */
-export function ReviewMarquee({ reviews }: { reviews: SeedReview[] }) {
-  const best = reviews.filter((review) => review.rating >= 4 && review.body.length > 40).slice(0, 24);
-  const rows = [best.filter((_, index) => index % 2 === 0), best.filter((_, index) => index % 2 === 1)];
+export function ReviewMarquee({ reviews }: { reviews: Review[] }) {
+  // The newest reviews whatever their rating: hiding low ones would mislead buyers.
+  const shown = reviews.slice(0, 24);
+  // A looping row needs enough cards to fill the screen, or the repeats sit side by side.
+  if (shown.length < 12) {
+    return (
+      <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+        {shown.map((review) => (
+          <ReviewCard key={review.id} review={review} />
+        ))}
+      </div>
+    );
+  }
+  const rows = [shown.filter((_, index) => index % 2 === 0), shown.filter((_, index) => index % 2 === 1)];
   return (
     <div className="relative -mx-5 space-y-4 overflow-hidden sm:-mx-8 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
       {rows.map((row, rowIndex) => (

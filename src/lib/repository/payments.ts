@@ -4,9 +4,10 @@ import { isAllowedAdmin, type SessionUser } from "../auth";
 import { getSupabaseAdminClient } from "../supabase/admin";
 import { ensureThread, postMessage } from "./engagement";
 import { sendWhatsAppTemplate } from "../broadcast";
-import { PAY_TEST_COOKIE, usdcRegionAllowed } from "../usdc-shared";
+import { PAY_TEST_COOKIE, onlineRegionAllowed, usdcRegionAllowed } from "../usdc-shared";
 import { isUsdcConfigured } from "./usdc";
-import { isCardConfigured } from "./card";
+import { isStripeLiveOn } from "./stripe-admin";
+import { isStripeConfigured, type SettleResult } from "./stripe";
 
 /** An admin's browser with test payments switched on (Admin → Payments). */
 export async function isPayTestMode(user: SessionUser | null) {
@@ -18,19 +19,20 @@ export async function isPayTestMode(user: SessionUser | null) {
 export type PaymentOptions = { usdc: boolean; card: boolean; test: boolean };
 
 /**
- * Who can pay online. Real buyers: IP in the US or Europe, on USD pricing.
- * Admins in test mode: anywhere, any currency, with test money only.
+ * Who can pay online. Real buyers: IP outside Africa, on USD pricing (USDC only
+ * in the US and Europe). Admins in test mode: anywhere, with test money only.
  */
 export async function getPaymentOptions(input: {
   user: SessionUser | null;
   ipCountry: string | null;
+  ipContinent: string | null;
   currency: string;
 }): Promise<PaymentOptions> {
   const test = await isPayTestMode(input.user);
-  const region = test || usdcRegionAllowed({ ipCountry: input.ipCountry, currency: input.currency });
+  const card = (test || onlineRegionAllowed(input)) && isStripeConfigured({ test }) && (test || (await isStripeLiveOn()));
   return {
-    usdc: region && isUsdcConfigured({ test }),
-    card: region && isCardConfigured({ test }),
+    usdc: (test || usdcRegionAllowed(input)) && isUsdcConfigured({ test }),
+    card,
     test
   };
 }
@@ -69,6 +71,25 @@ export async function logPaymentEvent(event: PaymentEvent) {
   if (event.outcome === "failed" || event.outcome === "succeeded") await alertTeam(event).catch(() => undefined);
 }
 
+/** Records the result of a Stripe payment once, however many times it is checked. */
+export async function logStripeOutcome({ status, changed, reason, row }: SettleResult) {
+  if (!changed) return;
+  const event = {
+    reference: row.reference,
+    method: "card" as const,
+    provider: "stripe",
+    paymentMethod: [row.method, row.card_brand].filter(Boolean).join(" ") || null,
+    test: row.test,
+    country: row.ip_country
+  };
+  if (status === "paid") await logPaymentEvent({ ...event, stage: "paid", outcome: "succeeded", reason: row.note });
+  if (status === "review") await logPaymentEvent({ ...event, stage: "check", outcome: "failed", reason: reason ?? "Check this payment before shipping." });
+  if (status === "failed") await logPaymentEvent({ ...event, stage: "bank", outcome: "failed", reason });
+  if (status === "disputed") {
+    await logPaymentEvent({ ...event, stage: "dispute", outcome: "failed", reason: "The buyer disputed this payment with their bank. Answer it in the Stripe dashboard before the deadline." });
+  }
+}
+
 /**
  * Tells the team: a message in Admin → Inbox (with its chime), and a WhatsApp
  * message to PAYMENT_ALERT_PHONE when the WhatsApp Cloud API is set up.
@@ -94,12 +115,14 @@ async function alertTeam(event: PaymentEvent) {
     .eq("reference", event.reference)
     .maybeSingle();
   const who = order ? `${order.customer_name} (${order.phone})` : "the buyer";
-  const how = [event.method === "usdc" ? "USDC" : "Card", event.provider, event.paymentMethod].filter(Boolean).join(" · ");
+  const how = [event.method === "usdc" ? "USDC" : "Online", event.provider, event.paymentMethod].filter(Boolean).join(" · ");
   const prefix = event.test ? "[TEST] " : "";
   const text =
     event.outcome === "succeeded"
-      ? `${prefix}Payment received for ${event.reference} from ${who} via ${how}. Confirm delivery with the customer.`
-      : `${prefix}Payment problem on ${event.reference}: ${who} could not pay via ${how} (${event.stage}). Reason: ${event.reason ?? "not given"}. Message them to help them finish.`;
+      ? `${prefix}Payment received for ${event.reference} from ${who} via ${how}. ${event.reason ?? "Confirm delivery with the customer."}`
+      : ["check", "dispute", "refund"].includes(event.stage)
+        ? `${prefix}Needs attention: ${event.reference}, ${who}, via ${how}. ${event.reason ?? ""}`.trim()
+        : `${prefix}Payment problem on ${event.reference}: ${who} could not pay via ${how} (${event.stage}). Reason: ${event.reason ?? "not given"}. Message them to help them finish.`;
 
   const thread = await ensureThread({
     visitorName: `${prefix}${event.outcome === "succeeded" ? "Paid" : "Payment problem"} · ${event.reference}`,

@@ -7,7 +7,7 @@ alter table reviews add column if not exists email text;
 
 create unique index if not exists reviews_seed_unique
   on reviews (customer_name, title)
-  where status = 'published';
+  where status = 'published' and order_reference is null and email is null;
 
 insert into reviews (customer_name, country, product_name, title, body, rating, city, created_at)
 select * from (values

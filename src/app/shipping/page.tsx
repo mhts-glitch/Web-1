@@ -7,7 +7,7 @@ import { COUNTRIES, courierFor } from "@/lib/constants";
 export const metadata: Metadata = {
   title: "Shipping & landed cost",
   description:
-    "Delivery timelines and landed-cost estimates from Mombasa to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe, Malawi and worldwide."
+    "Delivery timelines from Mombasa, with import duty paid by us, to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe, Malawi and worldwide."
 };
 
 export default function ShippingPage() {
@@ -16,7 +16,7 @@ export default function ShippingPage() {
       <PageHero
         eyebrow="Shipping"
         title="From Mombasa, to your door."
-        description="Delivery within 24 hours to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi, DHL Express or FedEx worldwide, and landed cost quoted before you pay."
+        description="Delivery within 24 hours to Kenya, Uganda, Rwanda, Tanzania, Zambia, Zimbabwe and Malawi, and DHL Express or FedEx worldwide. We pay the import duty."
       />
       <OfferStrip />
       <section className="container-luxury py-10">

@@ -7,6 +7,8 @@
  * transfer on the blockchain (see usdc-verify.ts).
  */
 
+import { isAbroad, type VisitorLocation } from "./geo";
+
 /** Base mainnet. */
 export const USDC_CHAIN_ID = 8453;
 export const USDC_CHAIN_CAIP2 = "eip155:8453" as const;
@@ -41,11 +43,14 @@ export const USDC_METHOD_NAME = "USDC (card, bank transfer or crypto wallet)";
 export const USDC_METHOD_INSTRUCTIONS =
   "Pay now in USDC, a digital US dollar. No crypto needed: top up with a card or bank transfer, or pay from your own wallet. Processed securely as USDC on Base via Privy (Stripe, MoonPay).";
 
-/** Card checkout (Paystack): a normal electronics purchase as far as the bank is concerned. */
+/**
+ * Stripe Checkout. The stored id stays "card" so older orders and payment logs
+ * keep their meaning, but Stripe offers far more than cards.
+ */
 export const CARD_METHOD_ID = "card";
-export const CARD_METHOD_NAME = "Card (Visa, Mastercard, Amex)";
+export const CARD_METHOD_NAME = "Pay online: card, Apple Pay, Google Pay and more";
 export const CARD_METHOD_INSTRUCTIONS =
-  "Pay now by card on our secure Paystack checkout. Your bank sees a normal purchase from MAHANDI TECH SUPPLIERS.";
+  "Pay now on Stripe's secure page with Visa, Mastercard, Amex, Apple Pay, Google Pay, or a local method available in your country.";
 
 /** Online payment methods (both pay immediately on this site). */
 export function isOnlineMethod(name: string) {
@@ -72,9 +77,14 @@ export const USDC_COUNTRIES = new Set([
   "GB", "CH"
 ]);
 
+/** Stripe: the visitor is outside Africa and shopping in our "Rest of World" region, which is priced in USD. */
+export function onlineRegionAllowed(input: VisitorLocation & { currency: string }) {
+  return input.currency === "USD" && isAbroad(input);
+}
+
 /** The visitor's region must be priced in USD (our "Rest of World" region) and their IP in a USDC country. */
-export function usdcRegionAllowed(input: { ipCountry: string | null | undefined; currency: string }) {
-  return input.currency === "USD" && Boolean(input.ipCountry && USDC_COUNTRIES.has(input.ipCountry.toUpperCase()));
+export function usdcRegionAllowed(input: VisitorLocation & { currency: string }) {
+  return onlineRegionAllowed(input) && Boolean(input.ipCountry && USDC_COUNTRIES.has(input.ipCountry.toUpperCase()));
 }
 
 /** Whole USD amount (2 decimals) to USDC base units (6 decimals), without floating-point drift. */

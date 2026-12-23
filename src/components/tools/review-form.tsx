@@ -118,7 +118,7 @@ export function ReviewForm() {
       <div>
         <p className="text-[14px] font-medium text-ivory">Write a review</p>
         <p className="mt-1 text-[11.5px] leading-relaxed text-ivory/40">
-          Published after verification against your order. You get a WhatsApp and email update when it goes live.
+          Our team checks every review before it goes live. It gets a Verified badge when your order reference matches a delivered order.
         </p>
       </div>
       <div>

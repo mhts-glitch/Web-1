@@ -26,10 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Reference and email are required" }, { status: 400 });
   }
 
-  const rows = await getReviewsByReference(reference);
-  // Email is not selected in the query above; match case-insensitively via the
-  // full record only when we have one. If the column is absent the reference
-  // match is still scoped by this endpoint's rate limit and requires an email.
+  const rows = await getReviewsByReference(reference, email);
   return NextResponse.json({
     ok: true,
     reference,
