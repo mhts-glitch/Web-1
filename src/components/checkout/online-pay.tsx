@@ -6,7 +6,7 @@ import { CreditCard, Loader2, ShieldCheck, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { COMPANY } from "@/lib/constants";
-import { reportPaymentEvent, savePayment } from "@/lib/pay-client";
+import { openStripeCheckout } from "@/lib/pay-client";
 import { PaymentTips } from "@/components/checkout/payment-tips";
 
 // Privy's SDK loads only when the buyer opens the USDC option.
@@ -102,19 +102,9 @@ export function CardPay({ reference, email: initialEmail, amountUsd, onUseUsdc, 
     setBusy(true);
     setMessage(null);
     try {
-      const response = await fetch("/api/payments/stripe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "start", reference, email, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-      });
-      const data = (await response.json().catch(() => null)) as { ok?: boolean; url?: string; error?: string } | null;
-      if (!data?.ok || !data.url) throw new Error(data?.error ?? "Online payment is unavailable right now.");
-      savePayment(reference, { email, card: true, method: "card" });
-      window.location.assign(data.url);
+      window.location.assign(await openStripeCheckout(reference, email));
     } catch (failure) {
-      const reason = failure instanceof Error ? failure.message : String(failure);
-      reportPaymentEvent({ reference, method: "card", stage: "checkout", outcome: "failed", provider: "stripe", reason });
-      setMessage(reason);
+      setMessage(failure instanceof Error ? failure.message : String(failure));
       setBusy(false);
     }
   }

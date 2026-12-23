@@ -130,9 +130,9 @@ export default async function AdminPaymentsPage() {
           <PayTestToggle on={testMode} />
         </div>
         <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-[12px] leading-relaxed text-ivory/55">
-          <li>Turn test mode on, then add a phone to your bag (pay in full) and go to checkout. The online options appear.</li>
+          <li>Turn test mode on, then open any phone on the site. A Buy now button appears on its page, and in the bag too.</li>
           <li>
-            Choose &quot;Pay online&quot;, reserve, then press Pay. On Stripe&apos;s page use card{" "}
+            Press Buy now, fill in your details, then press Pay. On Stripe&apos;s page use card{" "}
             <code className="font-mono text-ivory/75">4242 4242 4242 4242</code>, any future date, any CVC, and an address outside Africa.
           </li>
           <li>
@@ -140,7 +140,7 @@ export default async function AdminPaymentsPage() {
             <code className="font-mono text-ivory/75">4000 0025 0000 3155</code>.
           </li>
           <li>
-            USDC: choose USDC, reserve, press Pay and sign in with your email. Get free test USDC for your wallet address on{" "}
+            USDC: add a phone to your bag, go to checkout, choose USDC, reserve, press Pay and sign in with your email. Get free test USDC for your wallet address on{" "}
             <a href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer" className="text-champagne hover:text-champagne-light">faucet.circle.com</a>{" "}
             (network: Base Sepolia), then press Pay again. The top-up window runs in sandbox mode.
           </li>

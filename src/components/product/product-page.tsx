@@ -6,6 +6,7 @@ import { ArrowRight, ChevronRight, Check } from "lucide-react";
 import type { CatalogProduct } from "@/lib/types";
 import { ProductGallery } from "./product-gallery";
 import { ProductPurchasePanel } from "./product-purchase-panel";
+import type { BuyNowAccess } from "./buy-now";
 import { ProductCard } from "./product-card";
 import { AlertForm } from "./alert-form";
 import { ProductViewTracker } from "@/components/analytics/product-view-tracker";
@@ -16,10 +17,12 @@ import { formatUsdCents } from "@/lib/currency";
 
 export function ProductPageClient({
   product,
-  related
+  related,
+  buyNow
 }: {
   product: CatalogProduct;
   related: CatalogProduct[];
+  buyNow?: BuyNowAccess;
 }) {
   const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name ?? "");
   // A finish picked on a product card arrives as ?color=…
@@ -65,7 +68,7 @@ export function ProductPageClient({
       <section className="container-luxury grid gap-10 py-8 lg:grid-cols-2 lg:gap-16 lg:py-12">
         <ProductGallery product={product} color={selectedColor} onColorChange={setSelectedColor} />
         <div>
-          <ProductPurchasePanel product={product} color={selectedColor} onColorChange={setSelectedColor} />
+          <ProductPurchasePanel product={product} color={selectedColor} onColorChange={setSelectedColor} buyNow={buyNow} />
           <div className="mt-6">
             <AlertForm productId={product.id} productName={product.name} />
           </div>

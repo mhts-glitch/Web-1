@@ -37,7 +37,7 @@ export function ReviewForm() {
       setDone(true);
       setTracked({ reference: form.orderReference.trim(), email: form.email.trim() });
       track({ name: "review_submitted" });
-      toast.success("Thank you — your review is queued for verification.");
+      toast.success("Thank you — we will check your review before it goes live.");
     } catch {
       toast.error("Could not submit the review. Please try again.");
     } finally {
@@ -68,8 +68,7 @@ export function ReviewForm() {
       <div className="surface p-6 lg:sticky lg:top-[calc(96px+var(--promo-h,0px))] lg:self-start">
         <p className="text-[14px] text-ivory">Review received.</p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-ivory/45">
-          Our team verifies each review against an order reference before publishing. You will also receive an update on
-          WhatsApp — and once it is live, a note confirming it is on the wall.
+          Our team checks each review before it goes live. It gets a Verified badge when your order reference matches a delivered order.
         </p>
 
         <div className="mt-5 space-y-2 rounded-xl border border-white/10 bg-white/[0.02] p-4 text-[11.5px]">
@@ -77,13 +76,15 @@ export function ReviewForm() {
             Reference <span className="font-mono text-ivory/70">{tracked?.reference || "not given"}</span>
           </p>
           <p className="flex items-center justify-between text-ivory/50">
-            Status <span className="text-amber-200/80">pending verification</span>
+            Status <span className="text-amber-200/80">waiting for our check</span>
           </p>
         </div>
 
-        <Button type="button" variant="outline" className="mt-4 w-full" onClick={checkStatus}>
-          Check review status
-        </Button>
+        {tracked?.reference ? (
+          <Button type="button" variant="outline" className="mt-4 w-full" onClick={checkStatus}>
+            Check review status
+          </Button>
+        ) : null}
 
         {lookup ? (
           <ul className="mt-4 space-y-2 text-[11.5px]">
@@ -106,9 +107,6 @@ export function ReviewForm() {
           </ul>
         ) : null}
 
-        <p className="mt-4 text-[10.5px] leading-relaxed text-ivory/25">
-          You will be told on WhatsApp once your review is published or if we need more detail.
-        </p>
       </div>
     );
   }
@@ -146,11 +144,12 @@ export function ReviewForm() {
         <Input id="rv-city" value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} className="mt-2" placeholder="e.g. Mombasa" />
       </div>
       <div>
-        <Label htmlFor="rv-ref">Order reference</Label>
-        <Input id="rv-ref" value={form.orderReference} onChange={(event) => setForm({ ...form, orderReference: event.target.value })} className="mt-2 font-mono text-[12.5px]" placeholder="MTS-ORD-…" required />
+        <Label htmlFor="rv-ref">Order reference (optional)</Label>
+        <Input id="rv-ref" value={form.orderReference} onChange={(event) => setForm({ ...form, orderReference: event.target.value })} className="mt-2 font-mono text-[12.5px]" placeholder="MTS-ORD-…" />
+        <p className="mt-1.5 text-[11px] leading-relaxed text-ivory/40">Bought before we had a website? Leave this empty.</p>
       </div>
       <div>
-        <Label htmlFor="rv-email">Email — for your status updates</Label>
+        <Label htmlFor="rv-email">Email (never shown on the site)</Label>
         <Input id="rv-email" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} className="mt-2" placeholder="you@example.com" required />
       </div>
       <div>

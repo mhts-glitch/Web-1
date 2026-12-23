@@ -10,8 +10,9 @@ export const metadata: Metadata = { title: "Your bag" };
 export default async function CartPage() {
   const user = await getSessionUser();
   const region = await getServerRegion({ profileCountry: user?.countryCode });
-  // Offered by IP location (outside Africa), or anywhere to an admin in test mode; the orders API checks again.
-  const payOptions = await getPaymentOptions({ user, ipCountry: region.ipCountry, ipContinent: region.ipContinent, currency: region.currency });
+  // Offered by IP location (outside Africa), or anywhere to an admin in test mode. The bag shows it only for
+  // delivery abroad, which is always priced in USD, and the orders API checks both again.
+  const payOptions = await getPaymentOptions({ user, ipCountry: region.ipCountry, ipContinent: region.ipContinent, currency: "USD" });
   return (
     <div className="pt-[68px]">
       <div className="container-luxury py-12">
