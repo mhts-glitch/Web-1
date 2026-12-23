@@ -103,10 +103,12 @@ const dupes = await db.query(`
 if (dupes.rows.length === 0) pass("SKU uniqueness");
 else fail("SKU uniqueness", JSON.stringify(dupes.rows));
 
-// Only customers' reviews may be public, so a fresh database starts with none.
-const published = await db.query(`select count(*)::int as n from reviews where status = 'published'`);
-if (published.rows[0].n === 0) pass("review wall starts empty");
-else fail("review wall", `${published.rows[0].n} published without a customer`);
+// The operator-approved reviews from 0015 seed the public wall.
+const published = await db.query(
+  `select count(*)::int as n, count(distinct title)::int as titles from reviews where status = 'published'`
+);
+if (published.rows[0].n === 207 && published.rows[0].titles === 207) pass("approved reviews seeded", "207 published");
+else fail("review wall", `${published.rows[0].n} published, ${published.rows[0].titles} distinct titles`);
 
 // Every regional market must carry the 24-hour promise; rest of world is the exception.
 const slow = await db.query(`select code from countries where code <> 'US' and delivery_eta not like '%24 hours%'`);

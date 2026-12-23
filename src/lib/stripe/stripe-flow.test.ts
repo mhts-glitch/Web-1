@@ -351,8 +351,11 @@ describe("setting up the account", () => {
 });
 
 describe("reviews", () => {
-  it("shows only customers' reviews and verifies them against a delivered order", async () => {
-    expect(await engagement.listPublishedReviews()).toEqual([]);
+  it("publishes customers' reviews, verifies them against a delivered order, and keeps contact details private", async () => {
+    // The wall starts with the operator-approved reviews seeded by 0015.
+    const seeded = await engagement.listPublishedReviews();
+    expect(seeded).toHaveLength(207);
+    expect(seeded.every((review) => !review.verified)).toBe(true);
     const { reference, id } = await order({ test: false });
     const add = async (orderReference: string) => {
       await engagement.createReview({ customerName: "Anna", country: "Germany", rating: 2, title: "Late", body: "It arrived a week late.", orderReference, email: "anna@example.de" });
@@ -363,7 +366,8 @@ describe("reviews", () => {
     expect(await engagement.publishReview(await add(reference.toLowerCase()))).toEqual({ verified: true });
 
     const shown = await engagement.listPublishedReviews();
-    expect(shown.map((review) => review.verified)).toEqual([true, false]);
+    expect(shown).toHaveLength(209);
+    expect(shown.slice(0, 2).map((review) => review.verified)).toEqual([true, false]);
     expect(JSON.stringify(shown)).not.toMatch(/anna@example\.de|MTS-ORD/);
     // The public database keys cannot read the private columns either.
     await pg.exec("set role anon");
