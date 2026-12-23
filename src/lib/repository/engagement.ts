@@ -62,7 +62,7 @@ export async function createReview(data: ReviewInput) {
       title: data.title,
       body: data.body,
       product_name: data.productName ?? null,
-      order_reference: data.orderReference ?? null,
+      order_reference: data.orderReference || null,
       email: data.email || null,
       city: data.city || null,
       verified: false,

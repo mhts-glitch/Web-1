@@ -245,11 +245,12 @@ handoff with no code change.
 
 ## 3. Reviews — how the wall updates
 
-1. A customer submits the form on `/reviews` with their order reference and email.
+1. A customer submits the form on `/reviews` with their email and, if they have one, their order reference.
+   Customers from before the website leave the reference empty.
 2. The review is stored with status `pending` — not visible publicly.
 3. `/admin/reviews` shows it with the reference they supplied.
-4. **Publish** verifies it, makes it live on `/reviews`, the home page and `/trust`, and opens
-   a pre-written WhatsApp message announcing it to that customer.
+4. **Publish** adds the Verified badge only if the reference belongs to a delivered order, makes it live on `/reviews`, the home page and `/trust`, and opens
+   a pre-written WhatsApp message announcing it, when there is a reference.
 5. **Reject** opens a message asking them to confirm the reference.
 
 The status lookup on `/reviews` (reference + email) lets a reviewer check progress without
