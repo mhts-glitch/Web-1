@@ -86,11 +86,32 @@ export function CheckoutFlow({
       quantity: line.quantity
     }))
   );
-  // Online payment: visitors outside Africa buying for delivery abroad (or an admin testing), outright purchases only.
-  const onlineEligible =
-    (payOptions.test || country.code === FALLBACK_COUNTRY) && cart.items.length > 0 && cart.items.every((item) => item.purchaseType === "full");
-  const offerCard = payOptions.card && onlineEligible;
-  const offerUsdc = payOptions.usdc && onlineEligible;
+  const unitFor = (index: number, fallback: number) => discount.lines[index]?.unitUsdCents ?? fallback;
+  // Online payment: visitors outside Africa buying for delivery abroad (or an
+  // admin testing). Card (Stripe) covers full, trade-in and installment orders
+  // (deposit due today); USDC settles the full total, so it stays outright-only.
+  const abroadForOnline = (payOptions.test || country.code === FALLBACK_COUNTRY) && cart.items.length > 0;
+  const offerCard = payOptions.card && abroadForOnline;
+  const offerUsdc = payOptions.usdc && abroadForOnline && cart.items.every((item) => item.purchaseType === "full");
+  // What Stripe charges today: installment lines contribute only their deposit
+  // share, trade-in lines their gross minus the estimated credit, the rest in
+  // full, plus delivery. The server recomputes this exactly; this is display.
+  const tradeInCreditUsd = lines.reduce(
+    (sum, line) => sum + (line.purchaseType === "trade-in" ? Math.max(0, line.tradeIn?.estimatedCreditUsdCents ?? 0) : 0),
+    0
+  );
+  const dueNowUsd =
+    lines.reduce((sum, line, index) => {
+      const gross = unitFor(index, line.variant.priceUsdCents) * line.quantity;
+      if (line.purchaseType === "installment" && line.installment) {
+        const percent = Math.min(90, Math.max(10, Math.round(line.installment.depositPercent)));
+        return sum + Math.round((gross * percent) / 100);
+      }
+      if (line.purchaseType === "trade-in") return sum + Math.max(0, gross - Math.max(0, line.tradeIn?.estimatedCreditUsdCents ?? 0));
+      return sum + gross;
+    }, 0) + country.shippingUsdCents;
+  const hasInstallment = lines.some((line) => line.purchaseType === "installment");
+  const hasTradeIn = lines.some((line) => line.purchaseType === "trade-in");
   const paymentMethods = [
     ...(offerCard ? [{ id: CARD_METHOD_ID, name: CARD_METHOD_NAME, instructions: CARD_METHOD_INSTRUCTIONS }] : []),
     ...(offerUsdc ? [{ id: USDC_METHOD_ID, name: USDC_METHOD_NAME, instructions: USDC_METHOD_INSTRUCTIONS }] : []),
@@ -110,7 +131,6 @@ export function CheckoutFlow({
       setForm((prev) => ({ ...prev, paymentMethod: country.paymentMethods[0]?.id ?? "" }));
     }
   }, [payingUsdc, offerUsdc, payingCard, offerCard, country]);
-  const unitFor = (index: number, fallback: number) => discount.lines[index]?.unitUsdCents ?? fallback;
   const listSubtotalUsd = discount.listSubtotalUsdCents;
   const subtotalUsd = discount.discountedSubtotalUsdCents;
   const totalUsd = subtotalUsd + country.shippingUsdCents;
@@ -207,7 +227,15 @@ export function CheckoutFlow({
                 usdcToken={result.usdcToken}
                 card={result.online.card}
                 email={form.email || undefined}
-                amountUsd={result.currency === "USD" ? result.totalLocal : result.totalUsdCents / 100}
+                amountUsd={
+                  payingCard && (hasInstallment || hasTradeIn)
+                    ? result.currency === "USD"
+                      ? convert(dueNowUsd)
+                      : dueNowUsd / 100
+                    : result.currency === "USD"
+                      ? result.totalLocal
+                      : result.totalUsdCents / 100
+                }
                 initial={result.online.method}
                 test={result.online.test}
               />
@@ -535,6 +563,18 @@ export function CheckoutFlow({
 
             <div>
               <Label>Payment method</Label>
+              {hasInstallment || hasTradeIn ? (
+                <p className="mt-2 rounded-xl border border-champagne/25 bg-champagne/[0.05] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-champagne/90">
+                  {hasInstallment
+                    ? `Online, Stripe charges only today's deposit (${formatMoney(convert(dueNowUsd), currency)} of the ${formatMoney(totalLocal, currency)} total). The balance follows your installment schedule after approval.`
+                    : ""}
+                  {hasInstallment && hasTradeIn ? " " : ""}
+                  {hasTradeIn
+                    ? `Trade-in: ${formatMoney(convert(tradeInCreditUsd), currency)} estimated credit is deducted online; a final value is confirmed after inspection before dispatch.`
+                    : ""}
+                  {offerUsdc ? "" : " USDC is available for outright purchases."}
+                </p>
+              ) : null}
               <div className="mt-2 grid gap-2">
                 {paymentMethods.map((method) => (
                   <button

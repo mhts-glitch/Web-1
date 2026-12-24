@@ -7,6 +7,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getServerRegion } from "@/lib/region";
 import { isAfricanTimeZone } from "@/lib/geo";
 import { siteOrigin } from "@/lib/utils";
+import { explainStripeError } from "@/lib/stripe/core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,11 +44,15 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
   const ref = parsed.data.reference.toUpperCase();
+  // Admin test mode only: failures name the exact Stripe problem (key rejected,
+  // parameter refused, …) instead of a generic "try again" that hides the cause.
+  let adminTest = false;
 
   try {
     if (parsed.data.action === "start") {
       const [region, user] = await Promise.all([getServerRegion({}), getSessionUser()]);
       const options = await getPaymentOptions({ user, ipCountry: region.ipCountry, ipContinent: region.ipContinent, currency: "USD" });
+      adminTest = options.test;
       const abroad = options.card && (options.test || !isAfricanTimeZone(parsed.data.timeZone));
       if (!abroad) {
         return NextResponse.json(
@@ -91,7 +96,12 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[mahandi] Stripe payment request failed", error);
     return NextResponse.json(
-      { ok: false, error: "Online payment is unavailable right now. Please try again in a minute or message us on WhatsApp." },
+      {
+        ok: false,
+        error: adminTest
+          ? `Test mode: ${explainStripeError(error)}`
+          : "Online payment is unavailable right now. Please try again in a minute or message us on WhatsApp."
+      },
       { status: 502, headers: noStore }
     );
   }

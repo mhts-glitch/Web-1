@@ -34,11 +34,19 @@ export const NO_BUY_NOW: BuyNowAccess = { card: false, test: false, detectedCoun
 type Props = {
   access: BuyNowAccess;
   productName: string;
-  item: { productId: string; variantId: string; quantity: number } | null;
+  item: {
+    productId: string;
+    variantId: string;
+    quantity: number;
+    installment?: { depositPercent: number; months: number };
+    tradeIn?: { model: string; estimatedCreditUsdCents: number };
+  } | null;
   inStock: boolean;
   purchaseType: PurchaseType;
-  /** What the buyer pays, for display. The server prices the order again. */
+  /** The full order value, for display. The server prices the order again. */
   total: { label: string; local: number; usdCents: number };
+  /** Installments only: the deposit due today, shown on the button. The server recomputes it exactly. */
+  dueNowLabel?: string;
   onOrdered?: () => void;
 };
 
@@ -52,7 +60,7 @@ export function useBuyNowOpen(access: BuyNowAccess) {
 }
 
 /** Pay for this device on Stripe straight from its page, without going through the bag. */
-export function BuyNow({ access, productName, item, inStock, purchaseType, total, onOrdered }: Props) {
+export function BuyNow({ access, productName, item, inStock, purchaseType, total, dueNowLabel, onOrdered }: Props) {
   const { country, city, currency, setCountry } = useRegion();
   const { located, open } = useBuyNowOpen(access);
   const [expanded, setExpanded] = useState(false);
@@ -88,9 +96,17 @@ export function BuyNow({ access, productName, item, inStock, purchaseType, total
     return access.admin ? <AdminNote test={access.test} liveOn={access.admin.liveOn} /> : null;
   }
 
-  if (purchaseType !== "full") {
-    return <p className="text-[12px] leading-relaxed text-ivory/50">To pay online now, choose Full payment above.</p>;
-  }
+  // Full, trade-in and installment orders can all pay on Stripe: trade-in is
+  // charged net of its estimated credit and installments charge the deposit
+  // today (the server computes both again — labels here are display only).
+  const payLabel =
+    purchaseType === "installment" ? `Pay deposit ${dueNowLabel ?? total.label}` : `Pay ${total.label}`;
+  const optionNote =
+    purchaseType === "installment"
+      ? "Deposit today on Stripe's secure page; the balance follows your installment schedule after approval. Import duty is included."
+      : purchaseType === "trade-in"
+        ? "Pay online now on Stripe's secure page. Your trade-in credit is confirmed after inspection before dispatch. Import duty is included."
+        : "Card, Apple Pay, Google Pay and more, on Stripe's secure page. Import duty is included.";
 
   async function placeOrder(): Promise<string> {
     if (!item) throw new Error("Choose a configuration first.");
@@ -104,7 +120,14 @@ export function BuyNow({ access, productName, item, inStock, purchaseType, total
       address: "",
       notes: `Buy now: ${productName}`,
       paymentMethod: CARD_METHOD_NAME,
-      items: [{ ...item, purchaseType: "full" }]
+      items: [
+        {
+          ...item,
+          purchaseType,
+          installment: purchaseType === "installment" ? (item.installment ?? { depositPercent: 40, months: 6 }) : undefined,
+          tradeIn: purchaseType === "trade-in" ? item.tradeIn : undefined
+        }
+      ]
     };
     const key = JSON.stringify(body);
     if (placed.current?.key === key) return placed.current.reference;
@@ -161,11 +184,9 @@ export function BuyNow({ access, productName, item, inStock, purchaseType, total
             track({ name: "checkout_started", valueUsdCents: total.usdCents });
           }}
         >
-          <CreditCard className="size-4" /> Buy now · {total.label}
+          <CreditCard className="size-4" /> {purchaseType === "installment" ? `Pay deposit · ${dueNowLabel ?? total.label}` : `Buy now · ${total.label}`}
         </Button>
-        <p className="text-center text-[11.5px] leading-relaxed text-ivory/50">
-          Card, Apple Pay, Google Pay and more, on Stripe&apos;s secure page. Import duty is included.
-        </p>
+        <p className="text-center text-[11.5px] leading-relaxed text-ivory/50">{optionNote}</p>
         {testNote}
       </div>
     );
@@ -226,7 +247,7 @@ export function BuyNow({ access, productName, item, inStock, purchaseType, total
         </Button>
         <Button type="submit" size="lg" variant="gold" className="flex-1" disabled={busy || !item}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-          {busy ? "Opening Stripe" : `Pay ${total.label}`}
+          {busy ? "Opening Stripe" : payLabel}
         </Button>
       </div>
       <p className="flex items-start gap-2 text-[11.5px] leading-relaxed text-ivory/50">

@@ -40,11 +40,39 @@ afterEach(() => {
 });
 
 describe("Buy now on the product page", () => {
-  it("shows for a visitor abroad, for full payment only", () => {
+  it("shows for a visitor abroad, for installments too — as a deposit payment", () => {
     show(abroad);
     expect(button()).toBeTruthy();
     fireEvent.click(screen.getByText("Installments"));
-    expect(button()).toBeNull();
+    // The buyer reaches Stripe for the deposit today instead of being told to pay in full.
+    expect(screen.getByRole("button", { name: /pay deposit/i })).toBeTruthy();
+    expect(screen.queryByText(/choose Full payment above/i)).toBeNull();
+  });
+
+  it("orders an installment with its deposit and term, payable online", async () => {
+    const orders: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (url === "/api/orders") {
+        orders.push(body);
+        return Response.json({ ok: true, order: { reference: "MTS-ORD-2612-ABCDEFGH" }, online: { method: "card", card: true, test: false } });
+      }
+      if (url === "/api/payments/stripe") return Response.json({ ok: true, url: "https://checkout.stripe.com/c/pay/x" });
+      return Response.json({ ok: true });
+    }));
+    show(abroad);
+    fireEvent.click(screen.getByText("Installments"));
+    fireEvent.click(screen.getByRole("button", { name: /pay deposit/i }));
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Anna Test" } });
+    fireEvent.change(screen.getByLabelText("Email for your receipt"), { target: { value: "anna@example.de" } });
+    fireEvent.change(screen.getByLabelText("Phone, with country code"), { target: { value: "+4915112345678" } });
+    fireEvent.click(screen.getByRole("button", { name: /^pay deposit/i }));
+    await waitFor(() => expect(orders).toHaveLength(1));
+    const order = createOrderSchema.parse(orders[0]);
+    expect(order.items[0]).toMatchObject({
+      purchaseType: "installment",
+      installment: { depositPercent: expect.any(Number), months: expect.any(Number) }
+    });
   });
 
   it("stays hidden in Africa, behind a VPN, and while real payments are off", () => {

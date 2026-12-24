@@ -436,10 +436,20 @@ export function ProductPurchasePanel({
       <BuyNow
         access={buyNow}
         productName={product.name}
-        item={variant ? { productId: product.id, variantId: variant.id, quantity } : null}
+        item={
+          variant
+            ? {
+                productId: product.id,
+                variantId: variant.id,
+                quantity,
+                installment: purchaseType === "installment" ? { depositPercent, months } : undefined
+              }
+            : null
+        }
         inStock={(variant?.stock ?? 0) > 0}
         purchaseType={purchaseType}
         total={{ label: price(buyNowCents), local: convert(buyNowCents), usdCents: buyNowCents }}
+        dueNowLabel={purchaseType === "installment" ? price(Math.round((buyNowCents * depositPercent) / 100)) : undefined}
         onOrdered={() => {
           if (buyNowPrice.bonusDiscountUsdCents > 0) setBonus(null); // single-use
         }}
@@ -512,7 +522,7 @@ export function ProductPurchasePanel({
       ) : (
         <Button
           size="lg"
-          variant={canBuyNow && purchaseType === "full" ? "outline" : "gold"}
+          variant={canBuyNow ? "outline" : "gold"}
           className="w-full"
           onClick={() => {
             setReserveOpen(true);

@@ -55,7 +55,19 @@ beforeEach(async () => {
 });
 
 let serial = 0;
-async function order(over: { test?: boolean; country?: string; purchase?: string; total?: number; quantity?: number; unit?: number; shipping?: number } = {}) {
+async function order(
+  over: {
+    test?: boolean;
+    country?: string;
+    purchase?: string;
+    total?: number;
+    quantity?: number;
+    unit?: number;
+    shipping?: number;
+    itemPurchase?: string;
+    configuration?: Record<string, unknown>;
+  } = {}
+) {
   serial += 1;
   // Real references never use the easily confused 0, 1, I and O.
   const reference = `MTS-ORD-2026-${String(serial).replace(/\d/g, (digit) => "BCDEFGHJKL"[Number(digit)]!).padStart(8, "A")}`;
@@ -67,9 +79,20 @@ async function order(over: { test?: boolean; country?: string; purchase?: string
     [reference, over.country ?? "US", total, over.shipping ?? 0, total / 100, over.purchase ?? "full", over.test === false ? null : TEST_ORDER_NOTE]
   );
   await pg.query(
-    `insert into order_items (id, order_id, product_id, variant_id, product_snapshot, variant_snapshot, quantity, unit_price_usd_cents, unit_price_local)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, 0)`,
-    [reference, rows[0]!.id, CATALOG[0]!.id, variant.id, { name: CATALOG[0]!.name, image: CATALOG[0]!.image }, { ...variant }, over.quantity ?? 1, over.unit ?? CENTS]
+    `insert into order_items (id, order_id, product_id, variant_id, product_snapshot, variant_snapshot, quantity, unit_price_usd_cents, unit_price_local, purchase_type, configuration)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10)`,
+    [
+      reference,
+      rows[0]!.id,
+      CATALOG[0]!.id,
+      variant.id,
+      { name: CATALOG[0]!.name, image: CATALOG[0]!.image },
+      { ...variant },
+      over.quantity ?? 1,
+      over.unit ?? CENTS,
+      over.itemPurchase ?? over.purchase ?? "full",
+      over.configuration ? JSON.stringify(over.configuration) : null
+    ]
   );
   return { reference, id: rows[0]!.id };
 }
@@ -137,13 +160,86 @@ describe("paying an order", () => {
     expect(creates()).toHaveLength(1);
   });
 
-  it("keeps test money and real money apart, and refuses African deliveries and deposits", async () => {
+  it("keeps test money and real money apart, and refuses African deliveries", async () => {
     expect((await start((await order({ test: true })).reference, false)).ok).toBe(false);
     expect((await start((await order({ test: false })).reference, true)).ok).toBe(false);
     expect((await start((await order({ test: false, country: "KE" })).reference, false)).ok).toBe(false);
-    expect((await start((await order({ purchase: "installment" })).reference)).ok).toBe(false);
     expect((await start((await order({ test: false })).reference, false)).ok).toBe(true);
     expect(creates()).toHaveLength(1);
+  });
+
+  it("charges only the deposit for an installment order and leaves the balance outstanding", async () => {
+    const { reference, id } = await order({
+      purchase: "installment",
+      shipping: 2_500,
+      configuration: { installment: { depositPercent: 40, months: 6 } }
+    });
+    expect((await start(reference)).ok).toBe(true);
+    // 40% of $1,299.00 plus delivery — the rest is not charged today.
+    expect(fake.sessions.get(lastSession())!.amount_total).toBe(51_960 + 2_500);
+    expect((await stripeRepo.currentStripePayment(reference))!.amount_usd_cents).toBe(51_960 + 2_500);
+    const body = creates()[0]!.body;
+    expect(body.metadata.purchase_type).toBe("installment");
+    expect(body.metadata.installment_deposit_percent).toBe("40");
+    expect(body.metadata.installment_months).toBe("6");
+    expect(body.custom_text.submit.message).toContain("40% deposit today");
+    expect(body.payment_intent_data.description).toContain("installment deposit");
+
+    fake.pay(lastSession());
+    expect((await settle(reference)).status).toBe("paid");
+    const settled = await orderRow(id);
+    // The deposit settles the payment, not the order: the balance is still owed.
+    expect(settled.status).toBe("awaiting-payment");
+    expect(settled.tracking_note).toContain("deposit paid");
+    expect(settled.tracking_note).toContain("not fully paid");
+    expect(settled.final_paid_amount).toBeNull();
+  });
+
+  it("charges a trade-in order net of its estimated credit and flags the inspection", async () => {
+    const { reference, id } = await order({
+      purchase: "trade-in",
+      total: CENTS - 30_000,
+      configuration: { tradeIn: { model: "iPhone 12 · 128GB", estimatedCreditUsdCents: 30_000 } }
+    });
+    expect((await start(reference)).ok).toBe(true);
+    expect(fake.sessions.get(lastSession())!.amount_total).toBe(CENTS - 30_000);
+    const body = creates()[0]!.body;
+    expect(body.metadata.purchase_type).toBe("trade-in");
+    expect(body.metadata.trade_in_credit_usd_cents).toBe("30000");
+    expect(body.custom_text.submit.message).toContain("after inspection");
+
+    fake.pay(lastSession());
+    expect((await settle(reference)).status).toBe("paid");
+    const settled = await orderRow(id);
+    expect(settled.status).toBe("paid");
+    expect(settled.tracking_note).toContain("Trade-in device still to be received and inspected");
+  });
+
+  it("steps down optional Checkout Studio parameters instead of failing the sale", async () => {
+    const { reference } = await order();
+    fake.refuseSessionWhen = (body) =>
+      body.saved_payment_method_options ? "Received unknown parameter: saved_payment_method_options" : null;
+    expect((await start(reference)).ok).toBe(true);
+    // Catalog attempt, inline attempt, then the level-1 retry without the
+    // saved-payment/integration fields — the Studio core stays.
+    expect(creates()).toHaveLength(3);
+    const retried = creates()[2]!.body;
+    expect(retried.saved_payment_method_options).toBeUndefined();
+    expect(retried.integration_identifier).toBeUndefined();
+    expect(retried.ui_mode).toBe("hosted_page");
+  });
+
+  it("reaches core parameters when the account refuses them all", async () => {
+    const { reference } = await order();
+    fake.refuseSessionWhen = (body) => (body.ui_mode ? "Received unknown parameter: ui_mode" : null);
+    expect((await start(reference)).ok).toBe(true);
+    expect(creates()).toHaveLength(4);
+    const retried = creates()[3]!.body;
+    expect(retried.ui_mode).toBeUndefined();
+    expect(retried.custom_text).toBeUndefined();
+    // Core parameters still carry the sale.
+    expect(retried.metadata.order_reference).toBe(reference);
+    expect(retried.shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe("0");
   });
 
   it("does not release an order until a bank debit clears, and reports one that fails", async () => {
