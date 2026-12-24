@@ -22,7 +22,7 @@ export default async function InstallmentsPage({
         <PageHero
           eyebrow="Installments"
           title="Own it in months. Not years."
-          description="Set your deposit, choose a term, and see the exact monthly amount in your currency. Applications are reviewed personally — with no online card processing and no hidden fees."
+          description="Set your deposit, choose a term, and see the exact monthly amount in your currency. Applications are reviewed personally, with no hidden fees — and outside Africa you can pay the deposit online by card on Stripe."
         />
       </div>
       <section className="container-luxury py-10">
@@ -40,7 +40,8 @@ export default async function InstallmentsPage({
           </AccordionItem>
           <AccordionItem value="payment" trigger="How do I make monthly payments?">
             Monthly payments are made by arrangement with our team — via M-Pesa, mobile money, or bank transfer depending on your
-            country. You will receive a written schedule with your application approval.
+            country. You will receive a written schedule with your application approval. Buyers outside Africa can pay the deposit
+            online by card on Stripe when they order; the balance follows your agreed schedule.
           </AccordionItem>
           <AccordionItem value="early" trigger="Can I pay it off early?">
             Yes. Early settlement is available; contact our team and we will confirm the outstanding balance. No penalty applies

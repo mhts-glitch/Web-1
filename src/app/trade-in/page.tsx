@@ -51,7 +51,8 @@ export default async function TradeInPage({
           </AccordionItem>
           <AccordionItem value="region" trigger="Can I trade in from another country?">
             Trade-ins are completed in Mombasa or by video inspection for regional clients. Cross-border trade-ins require the
-            device to reach us before credit is applied to a shipped order.
+            device to reach us before credit is applied to a shipped order. Buyers outside Africa can pay the balance online by
+            card on Stripe; the estimated credit is deducted at checkout and settled after inspection.
           </AccordionItem>
         </Accordion>
       </section>

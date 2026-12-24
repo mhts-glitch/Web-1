@@ -78,6 +78,12 @@ export function buildStripeLines(lines: SourceLine[], totalCents: number): Strip
   });
 }
 
+/** The share of an installment line due today: its deposit (10–90%, default 40%). */
+export function installmentShareCents(grossCents: number, depositPercent: number | undefined): number {
+  const percent = Math.min(90, Math.max(10, Math.round(depositPercent ?? 40)));
+  return Math.round((grossCents * percent) / 100);
+}
+
 /**
  * What a session is worth in US cents. We always price in USD; when Stripe
  * showed the buyer another currency, older sessions report that currency in the

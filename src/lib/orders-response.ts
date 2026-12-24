@@ -76,6 +76,7 @@ export function reserveOrderPayload(input: {
   purchaseType: PurchaseType;
   depositPercent: number;
   months: number;
+  tradeIn?: { model: string; estimatedCreditUsdCents: number };
   countryCode: string;
   paymentMethod: string;
   contact: { fullName: string; phone: string; city: string };
@@ -95,7 +96,8 @@ export function reserveOrderPayload(input: {
         variantId: input.variantId,
         quantity: 1,
         purchaseType: input.purchaseType,
-        installment: input.purchaseType === "installment" ? { depositPercent: input.depositPercent, months: input.months } : undefined
+        installment: input.purchaseType === "installment" ? { depositPercent: input.depositPercent, months: input.months } : undefined,
+        tradeIn: input.purchaseType === "trade-in" && input.tradeIn ? input.tradeIn : undefined
       }
     ]
   };

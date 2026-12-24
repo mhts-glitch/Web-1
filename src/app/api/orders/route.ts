@@ -43,9 +43,13 @@ export async function POST(request: Request) {
   const payingCard = payload.paymentMethod === CARD_METHOD_NAME;
   const options = await getPaymentOptions({ user, ipCountry: region.ipCountry, ipContinent: region.ipContinent, currency: region.currency });
   if (payingUsdc || payingCard) {
+    // Card (Stripe) is available for full, trade-in and installment orders —
+    // the Stripe session charges the trade-in net total or the installment
+    // deposit as appropriate. USDC stays outright-only: it settles the full
+    // order total, which would defeat an installment plan.
     const outright = payload.items.every((item) => item.purchaseType === "full");
     const deliversAbroad = options.test || getCountry(payload.countryCode).code === FALLBACK_COUNTRY;
-    if (!outright || !deliversAbroad || (payingUsdc && !options.usdc) || (payingCard && !options.card)) {
+    if ((payingUsdc && !outright) || !deliversAbroad || (payingUsdc && !options.usdc) || (payingCard && !options.card)) {
       return NextResponse.json(
         { ok: false, error: "This payment method is not available for this order. Please choose another one." },
         { status: 400 }
@@ -67,10 +71,11 @@ export async function POST(request: Request) {
       promoConfig,
       bonus
     });
-    // Online orders get a USDC payment too (when available), so a buyer whose
-    // payment is declined can switch to USDC without starting over, and back.
+    // Outright online orders get a USDC payment too (when available), so a buyer
+    // whose payment is declined can switch to USDC without starting over, and
+    // back. Installment/trade-in card orders are card-only (see above).
     let usdcToken: string | null = null;
-    if ((payingUsdc || payingCard) && options.usdc) {
+    if ((payingUsdc || (payingCard && payload.items.every((item) => item.purchaseType === "full"))) && options.usdc) {
       try {
         usdcToken = await createUsdcPayment({
           orderId: order.id,

@@ -11,6 +11,7 @@ import { hasStripeKey, requireStripe, stripeClient } from "../stripe/client";
 import {
   buildStripeLines,
   conditionLabel,
+  installmentShareCents,
   publicImage,
   refundAmountMinor,
   resolveStatus,
@@ -76,6 +77,11 @@ type OrderItemRow = {
   variant_id: string | null;
   quantity: number;
   unit_price_usd_cents: number;
+  purchase_type: string | null;
+  configuration: {
+    installment?: { depositPercent?: number; months?: number } | null;
+    tradeIn?: { model?: string; estimatedCreditUsdCents?: number } | null;
+  } | null;
   product_snapshot: { name?: string; image?: string } | null;
   variant_snapshot: { storage?: string; color?: string; condition?: string; sku?: string } | null;
 };
@@ -131,7 +137,11 @@ export async function startStripePayment(input: {
   if (!input.test && order.country_code !== FALLBACK_COUNTRY) {
     return { ok: false, error: "Online payment is for deliveries outside Africa. Our team will send you the payment details for your country." };
   }
-  if (order.purchase_type !== "full") return { ok: false, error: "Online payment is for orders paid in full." };
+  // Full, trade-in (net of the estimated credit already in the order total) and
+  // installment (deposit due today, computed below) orders can all pay online.
+  if (!["full", "installment", "trade-in"].includes(order.purchase_type)) {
+    return { ok: false, error: "This order cannot be paid online. Please message us on WhatsApp." };
+  }
 
   const email = (input.email || order.email || "").trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { ok: false, error: "Enter your email address. Your receipt is sent there." };
@@ -149,7 +159,7 @@ export async function startStripePayment(input: {
   const stripe = requireStripe(modeOf(input.test));
   const { data: itemData, error: itemError } = await admin
     .from("order_items")
-    .select("variant_id, quantity, unit_price_usd_cents, product_snapshot, variant_snapshot")
+    .select("variant_id, quantity, unit_price_usd_cents, purchase_type, configuration, product_snapshot, variant_snapshot")
     .eq("order_id", order.id);
   if (itemError) throw new Error(itemError.message);
 
@@ -157,22 +167,61 @@ export async function startStripePayment(input: {
     orderUsdAmount({ currency: order.currency, totalLocal: Number(order.total_local), totalUsdCents: order.total_usd_cents }) * 100
   );
   const shippingCents = Math.min(order.shipping_usd_cents, totalCents - 1);
-  const lines = buildStripeLines(
-    ((itemData ?? []) as OrderItemRow[]).map((item) => {
-      const found = item.variant_id ? getVariantById(item.variant_id) : null;
-      const variant = item.variant_snapshot ?? {};
-      const parts = [variant.storage, variant.color, variant.condition ? conditionLabel(variant.condition) : null].filter(Boolean);
-      return {
-        variantId: item.variant_id,
-        name: item.product_snapshot?.name || "Device",
-        description: [parts.join(" · "), variant.sku ? `SKU ${variant.sku}` : null].filter(Boolean).join(" · ") || "MAHANDI TECH SUPPLIERS",
-        image: publicImage(found?.product.colorImages[found.variant.color] ?? item.product_snapshot?.image, siteOrigin()),
-        unitCents: item.unit_price_usd_cents,
-        quantity: item.quantity
-      };
-    }),
-    totalCents - shippingCents
+  const items = (itemData ?? []) as OrderItemRow[];
+  const sourceLines = items.map((item) => {
+    const found = item.variant_id ? getVariantById(item.variant_id) : null;
+    const variant = item.variant_snapshot ?? {};
+    const parts = [variant.storage, variant.color, variant.condition ? conditionLabel(variant.condition) : null].filter(Boolean);
+    return {
+      variantId: item.variant_id,
+      name: item.product_snapshot?.name || "Device",
+      description: [parts.join(" · "), variant.sku ? `SKU ${variant.sku}` : null].filter(Boolean).join(" · ") || "MAHANDI TECH SUPPLIERS",
+      image: publicImage(found?.product.colorImages[found.variant.color] ?? item.product_snapshot?.image, siteOrigin()),
+      unitCents: item.unit_price_usd_cents,
+      quantity: item.quantity
+    };
+  });
+
+  // What is due in this Stripe session today. Full and trade-in orders pay the
+  // order total (trade-in already has its estimated credit deducted there);
+  // installment orders pay only each line's deposit share now, so the balance
+  // stays outstanding instead of charging the whole price at once.
+  const installmentItem = items.find((item) => item.purchase_type === "installment");
+  const tradeInCreditCents = items.reduce(
+    (sum, item) =>
+      sum + (item.purchase_type === "trade-in" ? Math.max(0, item.configuration?.tradeIn?.estimatedCreditUsdCents ?? 0) : 0),
+    0
   );
+  let lines: StripeLine[];
+  let payableNowCents = totalCents;
+  if (installmentItem) {
+    const desired = items.map((item) => {
+      const gross = item.unit_price_usd_cents * item.quantity;
+      if (item.purchase_type === "installment") return installmentShareCents(gross, item.configuration?.installment?.depositPercent);
+      if (item.purchase_type === "trade-in") {
+        return Math.max(0, gross - Math.max(0, item.configuration?.tradeIn?.estimatedCreditUsdCents ?? 0));
+      }
+      return gross;
+    });
+    const desiredTotal = desired.reduce((sum, value) => sum + value, 0);
+    if (desiredTotal <= 0) return { ok: false, error: "There is nothing to pay online for this order. Please message us on WhatsApp." };
+    lines = buildStripeLines(
+      sourceLines.map((line, index) => ({ ...line, unitCents: Math.floor(desired[index]! / line.quantity) })),
+      desiredTotal
+    );
+    payableNowCents = desiredTotal + shippingCents;
+  } else {
+    lines = buildStripeLines(sourceLines, totalCents - shippingCents);
+  }
+  const installment = installmentItem
+    ? {
+        depositPercent: Math.min(
+          90,
+          Math.max(10, Math.round(installmentItem.configuration?.installment?.depositPercent ?? 40))
+        ),
+        months: Math.min(24, Math.max(3, Math.round(installmentItem.configuration?.installment?.months ?? 6)))
+      }
+    : undefined;
 
   const { data: synced } = await admin
     .from("stripe_catalog")
@@ -182,21 +231,51 @@ export async function startStripePayment(input: {
     .in("variant_id", lines.map((line) => line.variantId ?? ""));
   const products = new Map((synced ?? []).map((row) => [row.variant_id as string, row.product_id as string]));
 
-  const create = (useCatalog: boolean) => {
-    const params = sessionParams({ order, email, lines, shippingCents, test: input.test, origin: input.origin, products: useCatalog ? products : new Map() });
+  const create = (useCatalog: boolean, fallbackLevel: 0 | 1 | 2 = 0) => {
+    const params = sessionParams({
+      order,
+      email,
+      lines,
+      shippingCents,
+      test: input.test,
+      origin: input.origin,
+      products: useCatalog ? products : new Map(),
+      purchaseType: order.purchase_type,
+      installment,
+      tradeInCreditCents,
+      fallbackLevel
+    });
     // Two quick taps send identical requests, which Stripe then answers with the same page.
     // A new try after a failed one counts one more attempt, so it gets a new page.
     const fingerprint = createHash("sha256").update(JSON.stringify(params)).digest("hex").slice(0, 24);
     return stripe.checkout.sessions.create(params, { idempotencyKey: `mts-${order.reference}-${earlier.length}-${Math.floor(Date.now() / 300_000)}-${fingerprint}` });
   };
+  const isInvalidRequest = (error: unknown) => (error as { type?: string }).type === "StripeInvalidRequestError";
   let session: Stripe.Checkout.Session;
   try {
     session = await create(true);
   } catch (error) {
-    // A product deleted or archived in the Stripe dashboard must not stop a sale.
-    if (products.size === 0 || (error as { type?: string }).type !== "StripeInvalidRequestError") throw error;
+    if (!isInvalidRequest(error)) throw error;
+    // A product deleted or archived in the Stripe dashboard must not stop a sale:
+    // retry with the product details sent inline instead of by catalog ID.
     console.warn("[mahandi] Stripe catalog product unusable, sending details inline", error);
-    session = await create(false);
+    try {
+      session = await create(false);
+    } catch (inlineError) {
+      if (!isInvalidRequest(inlineError)) throw inlineError;
+      // The account may reject an optional Checkout Studio parameter (saved
+      // payment methods, integration identifiers) in this mode. Step down to
+      // the core parameters rather than losing the sale; each step is logged
+      // so the rejected parameter stays visible in the function logs.
+      console.warn("[mahandi] Stripe rejected optional checkout parameters, retrying without saved-payment/integration fields", inlineError);
+      try {
+        session = await create(false, 1);
+      } catch (coreError) {
+        if (!isInvalidRequest(coreError)) throw coreError;
+        console.warn("[mahandi] Stripe rejected checkout options again, retrying with core parameters only", coreError);
+        session = await create(false, 2);
+      }
+    }
   }
   if (!session.url) throw new Error("Stripe did not return a payment page");
 
@@ -206,7 +285,7 @@ export async function startStripePayment(input: {
       reference: order.reference,
       session_id: session.id,
       test: input.test,
-      amount_usd_cents: totalCents,
+      amount_usd_cents: payableNowCents,
       ip_country: input.ipCountry
     },
     { onConflict: "session_id", ignoreDuplicates: true }
@@ -228,24 +307,53 @@ export function sessionParams(input: {
   test: boolean;
   origin: string;
   products: Map<string, string>;
+  /** Full, trade-in (net of estimated credit) or installment (deposit due today). */
+  purchaseType?: string;
+  installment?: { depositPercent: number; months: number };
+  tradeInCreditCents?: number;
+  /** 1 drops the saved-payment/integration fields, 2 keeps core parameters only (retry ladder in startStripePayment). */
+  fallbackLevel?: 0 | 1 | 2;
 }): Stripe.Checkout.SessionCreateParams {
   const { order, origin } = input;
-  const metadata = { order_reference: order.reference, test: String(input.test) };
+  const level = input.fallbackLevel ?? 0;
+  const metadata: Record<string, string> = { order_reference: order.reference, test: String(input.test) };
+  if (input.purchaseType) metadata.purchase_type = input.purchaseType;
+  if (input.installment) {
+    metadata.installment_deposit_percent = String(input.installment.depositPercent);
+    metadata.installment_months = String(input.installment.months);
+  }
+  if (input.tradeInCreditCents && input.tradeInCreditCents > 0) {
+    metadata.trade_in_credit_usd_cents = String(input.tradeInCreditCents);
+  }
+  const purchaseNote =
+    input.purchaseType === "installment" && input.installment
+      ? ` You pay the ${input.installment.depositPercent}% deposit today; the balance follows your ${input.installment.months}-month installment schedule agreed with our team.`
+      : input.purchaseType === "trade-in"
+        ? " Your trade-in credit is confirmed after inspection; if the final value differs, we settle the difference with you before dispatch."
+        : "";
   return {
     // Checkout parameters set in Stripe's Checkout Studio (see STRIPE_INTEGRATION_TODO.md).
     // stripe@23.4.0 (>= 21.0.0) names the hosted page ui_mode "hosted_page".
-    ui_mode: "hosted_page",
-    billing_address_collection: "required",
-    phone_number_collection: { enabled: true },
-    automatic_tax: { enabled: false },
-    allow_promotion_codes: true,
-    // payment_method_collection ("always" in Checkout Studio) applies only to
-    // subscription mode; this shop sells one-time payments, so it is not sent.
-    submit_type: "auto",
-    name_collection: { individual: { enabled: true, optional: true } },
-    saved_payment_method_options: { payment_method_save: "enabled" },
-    integration_identifier: "hosted_web_0001",
-    origin_context: "web",
+    ...(level < 2
+      ? {
+          ui_mode: "hosted_page" as const,
+          billing_address_collection: "required" as const,
+          phone_number_collection: { enabled: true },
+          automatic_tax: { enabled: false },
+          allow_promotion_codes: true,
+          // payment_method_collection ("always" in Checkout Studio) applies only to
+          // subscription mode; this shop sells one-time payments, so it is not sent.
+          submit_type: "auto" as const,
+          name_collection: { individual: { enabled: true, optional: true } }
+        }
+      : {}),
+    ...(level === 0
+      ? {
+          saved_payment_method_options: { payment_method_save: "enabled" as const },
+          integration_identifier: "hosted_web_0001",
+          origin_context: "web" as const
+        }
+      : {}),
     mode: "payment",
     // No list of payment methods here: Stripe offers every method switched on in
     // the account that fits the buyer's country, currency and amount.
@@ -266,7 +374,11 @@ export function sessionParams(input: {
     customer_email: input.email,
     client_reference_id: order.reference,
     metadata,
-    payment_intent_data: { description: `Order ${order.reference}`, metadata, receipt_email: input.email },
+    payment_intent_data: {
+      description: `Order ${order.reference}${input.purchaseType === "installment" ? " installment deposit" : ""}`,
+      metadata,
+      receipt_email: input.email
+    },
     shipping_options: [
       {
         shipping_rate_data: {
@@ -277,11 +389,15 @@ export function sessionParams(input: {
         }
       }
     ],
-    custom_text: {
-      submit: {
-        message: `We pay import duty, so there is nothing to pay on delivery. You can ask for a refund within 3 days of receiving your order. Delivery takes ${LOGISTICS.restOfWorldEta}.`
-      }
-    },
+    ...(level < 2
+      ? {
+          custom_text: {
+            submit: {
+              message: `We pay import duty, so there is nothing to pay on delivery. You can ask for a refund within 3 days of receiving your order. Delivery takes ${LOGISTICS.restOfWorldEta}.${purchaseNote}`
+            }
+          }
+        }
+      : {}),
     success_url: `${origin}/pay/${order.reference}?card=return`,
     cancel_url: `${origin}/pay/${order.reference}?card=cancelled`
   };
@@ -370,16 +486,45 @@ export async function settleStripePayment(row: StripePaymentRow): Promise<Settle
     const wallet = card?.wallet?.type ? ` with ${card.wallet.type.replace(/_/g, " ")}` : "";
     const how = `${methodLabel(details?.type)}${card?.brand ? ` (${card.brand})` : ""}${wallet}`;
     const address = formatAddress(shipping);
+    // An installment deposit settles this payment, not the whole order: the
+    // balance stays outstanding, so the order must not be marked paid.
+    const { data: orderBefore } = await admin
+      .from("order_intents")
+      .select("purchase_type, total_usd_cents, total_local, currency")
+      .eq("id", row.order_id)
+      .maybeSingle();
+    const orderTotalCents = orderBefore
+      ? Math.round(
+          orderUsdAmount({
+            currency: String(orderBefore.currency ?? "USD"),
+            totalLocal: Number(orderBefore.total_local ?? 0),
+            totalUsdCents: Number(orderBefore.total_usd_cents ?? row.amount_usd_cents)
+          }) * 100
+        )
+      : row.amount_usd_cents;
+    const isInstallmentDeposit = orderBefore?.purchase_type === "installment" && row.amount_usd_cents < orderTotalCents;
+    const tradeInNote =
+      orderBefore?.purchase_type === "trade-in"
+        ? " Trade-in device still to be received and inspected before dispatch; settle any credit difference with the buyer first."
+        : "";
+    const paidUpdate = isInstallmentDeposit
+      ? {
+          status: "awaiting-payment",
+          tracking_note: `${row.test ? "TEST payment (no real money): " : ""}Installment deposit paid ${usd(row.amount_usd_cents)} of ${usd(orderTotalCents)} by ${how}. Stripe payment ${intent?.id ?? row.session_id}. Balance outstanding on the installment plan — this order is not fully paid.`,
+          updated_at: now,
+          ...(address ? { address, city: shipping?.address?.city || "See address" } : {})
+        }
+      : {
+          status: "paid",
+          final_paid_amount: row.amount_usd_cents / 100,
+          final_paid_currency: "USD",
+          tracking_note: `${row.test ? "TEST payment (no real money): " : ""}Paid ${usd(row.amount_usd_cents)} by ${how}. Stripe payment ${intent?.id ?? row.session_id}.${tradeInNote}`,
+          updated_at: now,
+          ...(address ? { address, city: shipping?.address?.city || "See address" } : {})
+        };
     const { data: marked, error } = await admin
       .from("order_intents")
-      .update({
-        status: "paid",
-        final_paid_amount: row.amount_usd_cents / 100,
-        final_paid_currency: "USD",
-        tracking_note: `${row.test ? "TEST payment (no real money): " : ""}Paid ${usd(row.amount_usd_cents)} by ${how}. Stripe payment ${intent?.id ?? row.session_id}.`,
-        updated_at: now,
-        ...(address ? { address, city: shipping?.address?.city || "See address" } : {})
-      })
+      .update(paidUpdate)
       .eq("id", row.order_id)
       .in("status", ["pending-contact", "awaiting-payment"])
       .select("id");

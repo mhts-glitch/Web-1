@@ -25,6 +25,8 @@ export class FakeStripe {
   endpoints = new Map<string, Json>();
   /** Methods Stripe refuses to switch on. */
   refuses = new Set(["zip"]);
+  /** When set, checkout sessions whose body it flags are refused like an unknown parameter. */
+  refuseSessionWhen: ((body: Json) => string | null) | null = null;
   config: Json = { id: "pmc_1", object: "payment_method_configuration", is_default: true, active: true, application: null };
   requests: { method: string; path: string; body: Json }[] = [];
   private replies = new Map<string, Json>();
@@ -127,6 +129,8 @@ export class FakeStripe {
   }
 
   private createSession(body: Json) {
+    const refusal = this.refuseSessionWhen?.(body);
+    if (refusal) this.fail(refusal, "parameter_unknown");
     let total = Number(body.shipping_options[0].shipping_rate_data.fixed_amount.amount);
     for (const line of Object.values(body.line_items) as Json[]) {
       const { product, unit_amount } = line.price_data;
