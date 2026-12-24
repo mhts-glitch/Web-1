@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type Stripe from "stripe";
 import { getSupabaseAdminClient } from "../supabase/admin";
 import { getVariantById } from "../data/catalog";
-import { ABROAD_COUNTRIES, AFRICAN_COUNTRIES, countryName } from "../geo";
+import { AFRICAN_COUNTRIES, countryName } from "../geo";
 import { FALLBACK_COUNTRY, LOGISTICS } from "../constants";
 import { siteOrigin } from "../utils";
 import { orderUsdAmount, TEST_ORDER_NOTE } from "../usdc-shared";
@@ -232,6 +232,20 @@ export function sessionParams(input: {
   const { order, origin } = input;
   const metadata = { order_reference: order.reference, test: String(input.test) };
   return {
+    // Checkout parameters set in Stripe's Checkout Studio (see STRIPE_INTEGRATION_TODO.md).
+    // stripe@23.4.0 (>= 21.0.0) names the hosted page ui_mode "hosted_page".
+    ui_mode: "hosted_page",
+    billing_address_collection: "required",
+    phone_number_collection: { enabled: true },
+    automatic_tax: { enabled: false },
+    allow_promotion_codes: true,
+    // payment_method_collection ("always" in Checkout Studio) applies only to
+    // subscription mode; this shop sells one-time payments, so it is not sent.
+    submit_type: "auto",
+    name_collection: { individual: { enabled: true, optional: true } },
+    saved_payment_method_options: { payment_method_save: "enabled" },
+    integration_identifier: "hosted_web_0001",
+    origin_context: "web",
     mode: "payment",
     // No list of payment methods here: Stripe offers every method switched on in
     // the account that fits the buyer's country, currency and amount.
@@ -253,9 +267,6 @@ export function sessionParams(input: {
     client_reference_id: order.reference,
     metadata,
     payment_intent_data: { description: `Order ${order.reference}`, metadata, receipt_email: input.email },
-    shipping_address_collection: {
-      allowed_countries: [...ABROAD_COUNTRIES] as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry[]
-    },
     shipping_options: [
       {
         shipping_rate_data: {

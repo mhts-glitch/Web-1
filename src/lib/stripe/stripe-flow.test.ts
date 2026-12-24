@@ -91,10 +91,21 @@ describe("paying an order", () => {
     expect(fake.sessions.get(lastSession())!.amount_total).toBe(CENTS);
     expect(body.payment_method_types).toBeUndefined();
     expect(body.adaptive_pricing.enabled).toBe("true");
-    const countries = Object.values(body.shipping_address_collection.allowed_countries);
-    expect(countries).toContain("DE");
-    expect(countries).not.toContain("KE");
-    expect(countries).not.toContain("ZA");
+    // Checkout Studio configuration (see STRIPE_INTEGRATION_TODO.md).
+    expect(body.ui_mode).toBe("hosted_page");
+    expect(body.billing_address_collection).toBe("required");
+    expect(body.phone_number_collection.enabled).toBe("true");
+    expect(body.automatic_tax.enabled).toBe("false");
+    expect(body.allow_promotion_codes).toBe("true");
+    expect(body.submit_type).toBe("auto");
+    expect(body.name_collection.individual).toEqual({ enabled: "true", optional: "true" });
+    expect(body.saved_payment_method_options.payment_method_save).toBe("enabled");
+    expect(body.integration_identifier).toBe("hosted_web_0001");
+    expect(body.origin_context).toBe("web");
+    // One-time payments: payment_method_collection only applies to subscriptions.
+    expect(body.payment_method_collection).toBeUndefined();
+    // Studio leaves shipping-address collection unset, so it is not sent.
+    expect(body.shipping_address_collection).toBeUndefined();
     expect((await settle(reference)).status).toBe("open");
     expect((await orderRow(id)).status).toBe("pending-contact");
 
