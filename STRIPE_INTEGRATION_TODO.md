@@ -171,6 +171,73 @@ and the browser never loads Stripe.js.
   values in `sessionParams` together — Studio is the source of truth for
   those fields, this code is just where they are sent.
 
+## Stripe Dashboard settings — recommended values for this site
+
+These are **Dashboard-only account settings** (Stripe applies them to the
+hosted Checkout page automatically). None of them needs a code change and
+none belongs in `sessionParams`. Values below are matched to this site's
+actual published policies (`/refunds`, `/terms`, `/privacy`, company details
+in `src/lib/constants.ts`), so copy them as-is. Three things in the current
+screenshots are wrong for this site and are called out: the **7 days**
+period (your policy is 3 days), the `example.com` refund URL, and the
+legal/contact toggles being off.
+
+### Store policies — refund and return policy
+
+| Setting | Recommended value | Why (matches your site) |
+|---------|-------------------|-------------------------|
+| Display your refund and return policy | **ON** (already on) | Your `/refunds` page is published and linked from the site; showing it boosts trust/conversion. |
+| Returns are accepted | **Ticked** | `/refunds` — “What to send back”: customers return the device. |
+| Exchanges are accepted | **Unticked** | Your published policy promises a *refund* to the original payment method, not an exchange. Faults after the window are handled under warranty. Don't let Stripe highlight an exchange promise the site doesn't make. |
+| Refunds are offered | **Ticked** | `/refunds` — full order price refunded once the returned device is checked. |
+| Refunds, returns or exchange period | **3 days / of delivery / for free** — ⚠️ change from the `7 days` currently selected | `REFUND_WINDOW_DAYS = 3` drives `/refunds`, `/terms` (“within 3 days after you receive your order”) and the checkout message. A 7‑day Stripe highlight would over-promise what the site enforces. “For free” here = the order price is refunded in full; the customer still pays the return courier (next row). |
+| Exceptions apply on certain items | **Ticked** | `/refunds` excludes locked devices (“we cannot accept a locked device”) and requires everything in the box in the condition received — sign out of iCloud/Google/Samsung first. |
+| Return logistics | **Customer is responsible for return shipping** (already selected) | `/refunds` — “Who pays for the return”: the customer pays the courier; you refund the order price, not the return cost. |
+| In-store returns are available | **Unticked** | Online Stripe payment is only offered to buyers *outside Africa* (enforced in code), so Mombasa in‑store returns are not available to this checkout audience. Shop pickup exists on the site for local buyers, but advertising in‑store returns in Stripe would mislead international buyers. |
+| Refund and return policy URL (Required) | `https://mahanditech.co.ke/refunds` — ⚠️ replace `https://example.com/return-policy` | Your real, published refund policy page. |
+| Custom message (optional, 300 chars) | Paste exactly: `Ask for a refund within 3 days of delivery. Send the device back unlocked, with everything in the box — you pay the return courier and we refund the order price to your original payment method. We pay import duty, so nothing is due on delivery.` (244 characters) | Matches `/refunds` wording (3 days, unlocked, complete box, customer pays return courier, refund to original payment method) plus the duty-paid promise already shown at checkout. |
+
+### Legal policies and contact information (toggles currently OFF in your screenshot)
+
+Turn both **ON**, after filling **Public details** (the “Public details”
+links in Stripe lead to the same settings page):
+
+| Setting | Recommended value |
+|---------|-------------------|
+| Display links to your terms of service and privacy policies | **ON** — Terms: `https://mahanditech.co.ke/terms` · Privacy: `https://mahanditech.co.ke/privacy` (set these URLs in Public details). Both pages are live on the site. |
+| Display support contact information | **ON** — Support email: `Mahanditechsuppliers@gmail.com` · Support phone/WhatsApp: `+254 142 508 046` (enter `+254142508046` if Stripe wants international format; hours Mon–Sat 08:00–19:00 EAT if a hours field exists). These are the contact details published site-wide in `src/lib/constants.ts` and on `/terms` + `/privacy`. |
+
+### Public details (linked as Public information / Public details)
+
+| Field | Value |
+|-------|-------|
+| Business/product name | `MAHANDI TECH SUPPLIERS` |
+| Website URL | `https://mahanditech.co.ke` |
+| Statement descriptor | `MAHANDI TECH SUPPLIERS` (exactly 22 characters, Stripe's maximum — what buyers see on their card statement). Shorter fallback if your bank truncates: `MAHANDI TECH`. |
+| Support email | `Mahanditechsuppliers@gmail.com` |
+| Support phone | `+254142508046` |
+| Business address | Mombasa, Kenya — enter the exact registered address from your Stripe account/KYC here; the repo only publishes “Mombasa, Kenya”, so don't invent a street address in Dashboard fields. |
+
+### Checkout page settings (remaining screenshot items)
+
+| Setting | Recommended value | Why |
+|---------|-------------------|-----|
+| Address autocomplete (Google Maps) | **ON** (already on, keep) | Billing-address collection is now `required` in the session, so autocomplete reduces address typos. Manual entry remains available. No code needed — Stripe handles it on the hosted page. |
+| Adaptive Pricing | **Enable** in the Adaptive Pricing settings Stripe links to | Matches `adaptive_pricing: { enabled: true }` already sent per-session in `sessionParams`. Buyers abroad see their own currency including Stripe's conversion fee; you settle in USD (see [docs/stripe.md](docs/stripe.md)). |
+| Appearance (Branding settings) | Upload the site icon `public/icons/icon-512.png` (also in the repo as `src/app/icon.svg`); brand/accent colour champagne gold `#C8AB74` (your Tailwind palette); leave the light background/default theme | Recognisable gold-on-dark branding carried into Checkout; a light page background stays readable and trustworthy for buyers. |
+| Domain (Custom domains) | **Leave the default `checkout.stripe.com` URL for launch**; optionally add `pay.mahanditech.co.ke` later via Custom domains using the exact CNAME Stripe shows | Zero DNS risk to start; the site already redirects to whatever URL Stripe returns (`session.url`), so a custom domain needs no code change whenever you add one. |
+| Pricing display (Monthly vs Annual terms) | **Leave “Monthly terms” selected** | Irrelevant here: no annual/monthly subscription pricing exists and sessions are one-time `payment` mode. Don't switch to Annual — it only affects how subscription prices are labelled. |
+| Tax display — “Show total before exclusive taxes” | **OFF** (already off, keep) | `automatic_tax` is disabled in the session and prices are duty‑paid (“the price you see is the price you pay”), so there are no exclusive taxes to show a pre-tax total for. |
+| Subscriptions — Limit customers to 1 subscription | **OFF** (already off, keep) | No subscriptions are sold; this only matters if subscriptions are ever launched. |
+| Default dashboard billing mode | **Leave “Flexible”** | Per Stripe's own description this only governs Payment Links/pricing-table subscription behaviour, which this site doesn't use. |
+| Promotional emails API — “Accept terms of service” | **Don't accept yet — defer** | This lets Stripe send promotional/recovery emails. Your privacy policy currently covers order processing, not promotional email, and the site already follows up buyers itself (WhatsApp/order reference) under a “we do not sell data or use advertising trackers” stance. Revisit only after updating `/privacy` to cover promotional email and deciding the consent wording. |
+| Configure webhooks (Next steps in screenshot) | **Don't configure by hand in the Dashboard** | Already automated: Admin → Payments → **Set up** creates the endpoint for `/api/payments/stripe/webhook` with this integration's events and stores the secret. See [docs/stripe.md](docs/stripe.md). |
+
+Apply in this order and press **Save**: ① fix `7 days` → `3 days`,
+② replace the `example.com` refund URL, ③ fill Public details,
+④ turn Legal policies + Contact Information ON, ⑤ set the Return
+logistics / custom message values above.
+
 ### Resources
 
 - Stripe support: https://support.stripe.com
